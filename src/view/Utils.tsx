@@ -129,6 +129,19 @@ export function focusAdjacentTabButton(element: HTMLElement | null, delta: numbe
     }
 }
 
+/** @internal move focus to a neighbouring tab button in the same tablist, preferring
+ * the next tab and falling back to the previous one (used before deleting the focused
+ * tab, so focus is never stranded on a removed element) */
+export function focusNeighbourTabButton(element: HTMLElement | null) {
+    const tablist = element?.closest('[role="tablist"]');
+    if (tablist) {
+        const tabElements = Array.from(tablist.querySelectorAll('[role="tab"]')) as HTMLElement[];
+        const index = tabElements.indexOf(element!);
+        const next = tabElements[index + 1] ?? tabElements[index - 1];
+        next?.focus();
+    }
+}
+
 /** @internal whether the tab's close affordance is active: a selected tab and
  * Always-type tabs are always closable; Visible-type tabs only where hover exists
  * (desktop pointers), via the window-safe {@link isDesktop} check */
