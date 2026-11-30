@@ -123,7 +123,9 @@ export class TabNode extends Node implements IDraggable {
     }
 
     isSelected() {
-        return this.getTabContainer().getSelectedNode() === this;
+        // a tab with no parent (e.g. constructed directly, never added to a
+        // tabset) has no container to be selected in
+        return this.getTabContainer()?.getSelectedNode() === this;
     }
 
     isPinned() {
