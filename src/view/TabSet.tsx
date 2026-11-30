@@ -459,7 +459,7 @@ export const TabSet = (props: ITabSetProps) => {
         const tablistKeyshortcuts = [toAriaKeyShortcuts(keyMap.focusNextTabset), toAriaKeyShortcuts(keyMap.focusPreviousTabset)].filter(Boolean).join(" ") || undefined;
 
         // drop tablist role during rename
-        const editingHere = controller.getEditingTab()?.getParent() === tabsetNode;
+        const editingHere = controller.getEditingTab()?.getTabContainer() === tabsetNode;
         const tablistRole = editingHere ? undefined : "tablist";
 
         let tabStripClasses = cm(CLASSES.FLEXLAYOUT__TABSET_TABBAR_OUTER);
