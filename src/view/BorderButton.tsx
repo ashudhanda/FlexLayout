@@ -10,6 +10,7 @@ import { CLASSES } from "./CSSClassNames";
 import {
     domId,
     focusAdjacentTabButton,
+    focusNeighbourTabButton,
     focusTabContent,
     getRenderStateEx,
     handleRenameTextBoxKeyDown,
@@ -85,7 +86,7 @@ export const BorderButton = (props: IBorderButtonProps) => {
             focusAdjacentTabButton(selfRef.current, 1);
             event.preventDefault();
         } else if (matchesKey(event, keyMap.closeTab) && tabNode.isCloseable()) {
-            focusAdjacentTabButton(selfRef.current, 1); // move focus to a neighbour before this tab is removed
+            focusNeighbourTabButton(selfRef.current); // move focus to a neighbour before this tab is removed
             controller.doAction(Actions.deleteTab(tabNode.getId()));
             event.preventDefault();
         }
