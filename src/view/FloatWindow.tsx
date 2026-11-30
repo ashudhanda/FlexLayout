@@ -35,7 +35,6 @@ const RESIZE_ZINDEX = 10;
 const RESIZE_MARGIN = -4;
 const RESIZE_EDGE_SIZE = 8;
 const RESIZE_CORNER_SIZE = 12;
-const RESIZE_SE_CORNER_SIZE = 12;
 const MIN_WIDTH = 150;
 const MIN_HEIGHT = 25;
 
@@ -365,7 +364,7 @@ export const FloatWindow = (props: React.PropsWithChildren<IFloatWindowProps>) =
             />
             <div
                 ref={seRef}
-                style={{ position: "absolute", zIndex: RESIZE_ZINDEX, bottom: 0, right: 0, width: RESIZE_SE_CORNER_SIZE, height: RESIZE_SE_CORNER_SIZE, cursor: "nwse-resize" }}
+                style={{ position: "absolute", zIndex: RESIZE_ZINDEX, bottom: RESIZE_MARGIN, right: RESIZE_MARGIN, width: RESIZE_CORNER_SIZE, height: RESIZE_CORNER_SIZE, cursor: "nwse-resize" }}
                 onPointerDown={(e) => onPointerDownResize(e, FloatWindowResizeDirection.SouthEast)}
             />
         </div>
