@@ -54,9 +54,7 @@ export function adjustSelectedIndex(parent: TabSetNode | BorderNode | RowNode | 
  * @internal
  */
 export function randomUUID(): string {
-    // @ts-expect-error - crypto may be undeclared in some global typings
     if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-        // @ts-expect-error - crypto may be undeclared in some global typings
         return crypto.randomUUID();
     }
     if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
