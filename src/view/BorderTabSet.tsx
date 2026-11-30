@@ -407,7 +407,7 @@ export const BorderTabSet = (props: IBorderTabSetProps) => {
                     <div
                         style={innerStyle}
                         // drop tablist role during rename
-                        role={controller.getEditingTab()?.getParent() === borderNode ? undefined : "tablist"}
+                        role={controller.getEditingTab()?.getTabContainer() === borderNode ? undefined : "tablist"}
                         aria-orientation={
                             controller.getEditingTab()?.getParent() !== borderNode && (borderNode.getLocation() === DockLocation.LEFT || borderNode.getLocation() === DockLocation.RIGHT)
                                 ? "vertical"
