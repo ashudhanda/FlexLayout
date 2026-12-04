@@ -833,7 +833,11 @@ function App() {
 
 function SimpleTable(props: { fields: any; node: Node; data: any; onDragStart: (event: React.DragEvent<HTMLDivElement>, node: Node) => void }) {
     const headercells = props.fields.map(function (field: any) {
-        return <th key={field}>{field}</th>;
+        return (
+            <th key={field} scope="col">
+                {field}
+            </th>
+        );
     });
 
     const rows = [];
