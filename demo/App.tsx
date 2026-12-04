@@ -53,6 +53,11 @@ import { ModelExplorer } from "./ModelExplorer";
 import { ThemePanel } from "./ThemePanel";
 import { TabLayout } from "../src/view/TabLayout";
 
+// escape text interpolated into the "text" tab's HTML below: tab and group names
+// come from layout JSON (editable via the model explorer or a hand-written
+// .layout file), so a name containing markup must render as text, not elements
+const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
 function App() {
     // ---------------------------------------------------------------------------
     // State & refs
@@ -333,9 +338,9 @@ function App() {
             const parent = node.getParent();
             const parentName = parent instanceof TabNode || parent instanceof TabSetNode || parent instanceof TabGroupNode ? parent.getName() : undefined;
             const html =
-                `<p><b>${node.getName()}</b></p>` +
+                `<p><b>${escapeHtml(node.getName())}</b></p>` +
                 `<p>type: ${node.getType()}</p>` +
-                `<p>parent: ${parent ? parent.getType() : "none"}${parentName !== undefined ? ` &quot;${parentName}&quot;` : ""}</p>` +
+                `<p>parent: ${parent ? parent.getType() : "none"}${parentName !== undefined ? ` &quot;${escapeHtml(parentName)}&quot;` : ""}</p>` +
                 `<p>path: ${node.getPath()}</p>`;
             return <div dangerouslySetInnerHTML={{ __html: html }} />;
         } else if (component === "otherfeatures") {
