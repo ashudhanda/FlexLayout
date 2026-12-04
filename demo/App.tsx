@@ -620,7 +620,9 @@ function App() {
     const onFontSizeChange = (event: React.FormEvent) => {
         const target = event.target as HTMLSelectElement;
         const flexLayoutElement = document.querySelector(".flexlayout__layout") as HTMLElement | null;
-        flexLayoutElement!.style.setProperty("--font-size", target.value);
+        // the toolbar renders while the model is still loading, so the layout
+        // element may not exist yet; skip rather than throwing on null
+        flexLayoutElement?.style.setProperty("--font-size", target.value);
     };
 
     const onRealtimeResizeChange = (event: React.ChangeEvent<HTMLInputElement>) => {
