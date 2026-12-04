@@ -120,8 +120,14 @@ function App() {
 
     // load a layout from its JSON text (from localStorage or the .layout file)
     const loadLayoutFromJson = (jsonText: string) => {
-        setModel(Model.fromJson(JSON.parse(jsonText)));
-        setLayoutName(loadingLayoutName.current!);
+        try {
+            setModel(Model.fromJson(JSON.parse(jsonText)));
+            setLayoutName(loadingLayoutName.current!);
+        } catch (e) {
+            // a corrupt file or saved entry must not throw out of the XHR
+            // callback (or the select handler) with no feedback
+            onLoadError(String(e));
+        }
     };
 
     const onLoadError = (reason: string) => {
