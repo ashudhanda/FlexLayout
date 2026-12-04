@@ -33,10 +33,21 @@ export class Utils {
         if (query === "") return {};
         const pairs = query.split("&");
         const result: any = {};
+        // keys were never decoded (only values were), so a %-encoded key never
+        // matched its lookup; a malformed %-sequence keeps the raw text
+        // instead of throwing out of the parse
+        const decode = (s: string) => {
+            try {
+                return decodeURIComponent(s.replace(/\+/g, " "));
+            } catch {
+                return s;
+            }
+        };
         for (let i = 0; i < pairs.length; ++i) {
             const p = pairs[i].split("=", 2);
-            if (p.length === 1) result[p[0]] = "";
-            else result[p[0]] = decodeURIComponent(p[1].replace(/\+/g, " "));
+            const key = decode(p[0]);
+            if (p.length === 1) result[key] = "";
+            else result[key] = decode(p[1]);
         }
         return result;
     }
