@@ -78,6 +78,10 @@ function App() {
                 return Model.fromJson(JSON.parse(json));
             } catch (e) {
                 console.error("Error parsing layout from localStorage", e);
+                // drop the corrupt entry so the mount effect below falls back to
+                // downloading the layout file instead of leaving the demo stuck
+                // on "loading ..." (a saved entry suppresses the file download)
+                localStorage.removeItem(layoutName);
             }
         }
         return null;
