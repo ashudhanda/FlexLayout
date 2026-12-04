@@ -409,7 +409,10 @@ export const BorderTabSet = (props: IBorderTabSetProps) => {
                         // drop tablist role during rename
                         role={controller.getEditingTab()?.getTabContainer() === borderNode ? undefined : "tablist"}
                         aria-orientation={
-                            controller.getEditingTab()?.getParent() !== borderNode && (borderNode.getLocation() === DockLocation.LEFT || borderNode.getLocation() === DockLocation.RIGHT)
+                            // same container test as the role above: a tab inside a group
+                            // reports its container as the border, so a grouped tab being
+                            // renamed drops the orientation along with the role
+                            controller.getEditingTab()?.getTabContainer() !== borderNode && (borderNode.getLocation() === DockLocation.LEFT || borderNode.getLocation() === DockLocation.RIGHT)
                                 ? "vertical"
                                 : undefined
                         }
