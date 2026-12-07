@@ -21,6 +21,13 @@ export interface ITabContentRenderProps {
     parentRedrawRevision: object;
 }
 
+/**
+ * @internal renders a tab's content inside an error boundary: the factory component for
+ * component tabs, or the tab's sublayout for sublayout tabs (a dangling subLayoutId with
+ * no matching layout renders nothing instead of throwing). Memoized so a tab only
+ * re-renders when it is visible and the full-redraw or parent-redraw revision changed;
+ * hidden tabs stay mounted but skip re-rendering.
+ */
 export const TabContentRenderer = React.memo(({ controller, tabNode }: ITabContentRenderProps) => {
     let content;
     if (tabNode.getComponent()) {
