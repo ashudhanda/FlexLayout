@@ -3,10 +3,18 @@ import { PopoutWindow } from "../PopoutWindow";
 import { FloatWindow } from "../FloatWindow";
 import { LayoutController, LayoutInternal } from "./LayoutInternal";
 
+/** @internal props for {@link FloatingWindowContainer} */
 export interface IFloatingWindowContainerProps {
+    /** the controller whose model owns the floating layouts */
     controller: LayoutController;
 }
 
+/**
+ * @internal renders every non-main layout: `window` layouts in a native popout window
+ * (when popouts are supported) and `float` layouts as in-document floating panels.
+ * Window popouts are numbered in creation order (`<popout name> <n>`) and float panels
+ * stack from z-index 2000 upward, one per layout in model order.
+ */
 export const FloatingWindowContainer = ({ controller }: IFloatingWindowContainerProps) => {
     const floatingLayouts: React.ReactNode[] = [];
     const layouts = controller.getModel().getLayouts();
