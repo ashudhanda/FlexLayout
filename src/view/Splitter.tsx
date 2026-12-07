@@ -30,6 +30,29 @@ export const Splitter = (props: ISplitterProps) => {
     const dragStartX = React.useRef<number>(0);
     const dragStartY = React.useRef<number>(0);
     const initialSizes = React.useRef<{ initialSizes: number[]; sum: number; startPosition: number }>({ initialSizes: [], sum: 0, startPosition: 0 });
+    // timer for the delayed setSplitterDragging(false) after a drag ends: the flag must
+    // stay set for ~300ms so the ResizeObserver fires first, but a timer left over from
+    // a previous drag would clear the flag mid-drag if a new drag starts within that
+    // window, so every start/end cancels any pending timer before (re)scheduling
+    const draggingTimerRef = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+    const clearDraggingTimer = React.useCallback(() => {
+        if (draggingTimerRef.current !== undefined) {
+            clearTimeout(draggingTimerRef.current);
+            draggingTimerRef.current = undefined;
+        }
+    }, []);
+
+    const clearSplitterDraggingSoon = React.useCallback(() => {
+        clearDraggingTimer();
+        draggingTimerRef.current = setTimeout(() => {
+            draggingTimerRef.current = undefined;
+            controller.setSplitterDragging(false);
+        }, 300);
+    }, [clearDraggingTimer, controller]);
+
+    // never leave a pending clear-timer behind on unmount
+    React.useEffect(() => clearDraggingTimer, [clearDraggingTimer]);
 
     const onTouchStart = React.useCallback((event: TouchEvent) => {
         event.preventDefault();
@@ -55,6 +78,7 @@ export const Splitter = (props: ISplitterProps) => {
         }
 
         controller.setSplitterDragging(true);
+        clearDraggingTimer();
         enablePointerOnIFrames(false, controller.getCurrentDocument()!);
         startDrag(event.currentTarget.ownerDocument, event, onDragMove, onDragEnd, onDragCancel);
 
@@ -98,6 +122,7 @@ export const Splitter = (props: ISplitterProps) => {
         if (delta !== 0) {
             event.preventDefault();
             controller.setSplitterDragging(true);
+            clearDraggingTimer();
             if (node instanceof BorderNode) {
                 // moving towards the border edge shrinks it; bottom/right borders grow the other way
                 const location = node.getLocation();
@@ -118,7 +143,7 @@ export const Splitter = (props: ISplitterProps) => {
                 controller.doAction(Actions.adjustWeights(node.getId(), weights));
             }
             // keep the flag long enough for the ResizeObserver to fire
-            setTimeout(() => controller.setSplitterDragging(false), 300);
+            clearSplitterDraggingSoon();
         }
     };
 
@@ -128,7 +153,7 @@ export const Splitter = (props: ISplitterProps) => {
             rootdiv.removeChild(outlineDiv.current as Element);
         }
         outlineDiv.current = undefined;
-        setTimeout(() => controller.setSplitterDragging(false), 300);
+        clearSplitterDraggingSoon();
         enablePointerOnIFrames(true, controller.getCurrentDocument()!);
     };
 
@@ -161,7 +186,7 @@ export const Splitter = (props: ISplitterProps) => {
             outlineDiv.current = undefined;
         }
         // keep the flag until the ResizeObserver has fired
-        setTimeout(() => controller.setSplitterDragging(false), 300);
+        clearSplitterDraggingSoon();
         enablePointerOnIFrames(true, controller.getCurrentDocument()!);
     };
 
