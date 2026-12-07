@@ -239,7 +239,11 @@ export const ThemePanel = ({ layoutApi }: IThemePanelProps) => {
             <div className="theme-panel-group">
                 {METRIC_VARS.map((def) => {
                     const current = overrides[def.varName] ?? getComputedValue(def.varName);
-                    const numeric = parseFloat(current) || def.min;
+                    // parse explicitly instead of `parseFloat(current) || def.min`: a
+                    // legitimate 0 (e.g. a 0px splitter size) is falsy and would be
+                    // replaced by def.min; only an unparsable value falls back to min
+                    const parsed = parseFloat(current);
+                    const numeric = Number.isNaN(parsed) ? def.min : parsed;
                     return <MetricRow key={def.varName} def={def} value={numeric} overridden={def.varName in overrides} onApply={(v) => applyOverride(def.varName, v + def.unit)} onReset={resetVar} />;
                 })}
             </div>
