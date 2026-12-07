@@ -17,6 +17,7 @@ export interface ITreeItem {
     children?: ITreeItem[];
 }
 
+/** Display label for a model node in the explorer tree: the tab/tabset/group name, "Row" for rows, "Border: <location>" for borders, or the node type as a fallback. Unnamed tabs show "[Unnamed Tab]". */
 export const getNodeLabel = (node: Node): string => {
     if (node instanceof TabNode) {
         return node.getName() ?? "[Unnamed Tab]";
@@ -36,7 +37,7 @@ export const getNodeLabel = (node: Node): string => {
     return node.getType();
 };
 
-// the sublayout tree label: "<type> (<name>)" when named, otherwise "<type> (<layout id>)"
+/** Display label for a sublayout in the explorer tree: "<type> (<name>)" when named, otherwise "<type> (<layout id>)". */
 export const getLayoutLabel = (layout: ModelLayout): string => {
     const name = layout.getName();
     return layout.getType() + " (" + (name ?? layout.getLayoutId()) + ")";
@@ -52,8 +53,13 @@ const toTreeItem = (node: Node): ITreeItem => {
     };
 };
 
-// builds the tree of editable items: global model attributes, borders (and their tabs), the main
-// layout tree and the sublayouts (each with its own root row / tabsets / tabs)
+/**
+ * Builds the explorer tree: a "Global" row for the model attributes, a "Borders" group
+ * (one row per border with its tabs), the "Layout" group holding the main layout tree,
+ * and a "Sublayouts" group (one row per sublayout) when the model has any. Group headers
+ * are expand-only; node rows are selectable. The main layout row is omitted when the
+ * model has no root row.
+ */
 export const buildTreeItems = (model: Model): ITreeItem[] => {
     const items: ITreeItem[] = [];
 
@@ -86,9 +92,12 @@ export const buildTreeItems = (model: Model): ITreeItem[] => {
     return items;
 };
 
-// ids of the tree wrappers and node ancestors that must be expanded to reveal a node id: for a
-// border node/tab the "borders" branch, otherwise the parent chain plus the layout branch
-// ("layout" or "sublayout:<id>" under "sublayouts") the node belongs to
+/**
+ * Ids of the tree rows that must be expanded to reveal a node: for a border node/tab just
+ * the "borders" branch, otherwise the node's parent chain plus the layout branch it
+ * belongs to ("layout" for the main layout, "sublayout:<id>" under "sublayouts" for a
+ * sublayout). Returns [] when the id is not in the model.
+ */
 export const getAncestorIds = (model: Model, nodeId: string): string[] => {
     const node = model.getNodeById(nodeId);
     if (node === undefined) {
