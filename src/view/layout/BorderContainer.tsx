@@ -5,11 +5,22 @@ import { BorderTab } from "../BorderTab";
 import { CLASSES } from "../CSSClassNames";
 import { LayoutController } from "./LayoutInternal";
 
+/** @internal props for {@link BorderContainer} */
 export interface IBorderContainerProps {
+    /** the controller whose model owns the borders */
     controller: LayoutController;
+    /** the main layout content the borders wrap around */
     inner: React.ReactNode;
 }
 
+/**
+ * @internal wraps the main layout with its edge borders. For the main layout only,
+ * and only when the model defines borders: each showing border contributes a tab strip
+ * (BorderTabSet) on its edge plus a content pane (BorderTab) when a tab is selected,
+ * laid out around `inner` in the order top, bottom, left, right. Auto-hide borders
+ * stay hidden until they gain a tab or are explicitly revealed. Sublayouts and
+ * popouts render without borders and pass `inner` through unchanged.
+ */
 export const BorderContainer = ({ controller, inner }: IBorderContainerProps) => {
     const classMain = controller.getClassName(CLASSES.FLEXLAYOUT__LAYOUT_MAIN);
     const borders = controller.getModel().getBorderSet().getBorderMap();
