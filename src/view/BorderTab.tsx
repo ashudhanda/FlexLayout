@@ -8,11 +8,23 @@ import { CLASSES } from "./CSSClassNames";
 
 /** @internal */
 export interface IBorderTabProps {
+    /** the controller that owns the border and measures this pane */
     controller: LayoutController;
+    /** the border whose selected tab's content is shown in this pane */
     borderNode: BorderNode;
+    /** false hides the pane (no tab selected); the pane stays mounted so its size is measured */
     show: boolean;
 }
 
+/**
+ * @internal the content pane for a border: the measured host element whose rect positions
+ * the selected border tab's content (the tab itself renders over this host). Sized from
+ * the border node (width for left/right borders, height for top/bottom, clamped to the
+ * border's min/max size) and registered as measurable so the layout can measure it; a
+ * splitter on its outer edge resizes the border while a tab is shown. Overlay borders
+ * render the same host + splitter in an absolutely positioned wrapper over the main
+ * layout instead of insetting it.
+ */
 export function BorderTab(props: IBorderTabProps) {
     const { controller, borderNode, show } = props;
     const selfRef = React.useRef<HTMLDivElement>(null);
