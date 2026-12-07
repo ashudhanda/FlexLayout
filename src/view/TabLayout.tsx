@@ -3,6 +3,7 @@ import { CLASSES } from "./CSSClassNames";
 import { LayoutInternal } from "./layout/LayoutInternal";
 
 export interface ITabLayoutProps {
+    /** the tab whose sublayout is rendered (see {@link TabNode.getSubLayoutId}) */
     tabNode: TabNode;
 }
 /**
