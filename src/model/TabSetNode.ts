@@ -513,17 +513,33 @@ export class TabSetNode extends Node implements IDraggable, IDropTarget {
                 }
             } else if (dragNode instanceof RowNode) {
                 const firstInsertPos = insertPos;
-                (dragNode as RowNode).forEachNode((child, _level) => {
-                    if (child instanceof TabNode) {
+                // snapshot the row's tabsets first: moving children mutates the tree, so a live
+                // forEachNode walk would re-visit tabs as they land in the target (and loop
+                // forever when the target tabset is inside the dragged row)
+                const tabsets: TabSetNode[] = [];
+                (dragNode as RowNode).forEachNode((child) => {
+                    if (child instanceof TabSetNode) {
+                        tabsets.push(child);
+                    }
+                }, 0);
+                const visibleBefore = this.getTabNodes().length;
+                for (const tabset of tabsets) {
+                    // move each child (tab or group) out of its tabset: groups survive the merge,
+                    // and no tab is left listed in two tabsets
+                    for (const child of [...tabset.getChildren()]) {
+                        tabset.removeChild(child);
                         this.addChild(child, insertPos);
                         insertPos++;
                     }
-                }, 0);
-                adjustSelectedIndexAfterInsert(this, firstInsertPos, insertPos - firstInsertPos);
+                }
+                adjustSelectedIndexAfterInsert(this, firstInsertPos, this.getTabNodes().length - visibleBefore);
             } else {
                 const firstInsertPos = insertPos;
-                for (let i = 0; i < dragNode.getChildren().length; i++) {
-                    const child = dragNode.getChildren()[i];
+                // snapshot the children first: addChild does not detach a child from its old
+                // parent, so iterating the live array would leave every moved child listed
+                // in both tabsets
+                for (const child of [...dragNode.getChildren()]) {
+                    dragNode.removeChild(child);
                     this.addChild(child, insertPos);
                     insertPos++;
                 }
