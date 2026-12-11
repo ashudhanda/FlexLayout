@@ -18,7 +18,7 @@ const StyledSlider = styled(Slider, {
     width: 300,
     variants: [
         {
-            props: ({ success }) => success,
+            props: ({ success }: MUIComponent) => success,
             style: {
                 color: theme.palette.success.main,
                 "& .MuiSlider-thumb": {
