@@ -178,7 +178,12 @@ export function handleRenameTextBoxKeyDown(event: React.KeyboardEvent<HTMLInputE
         tabButtonElement?.focus();
     } else if (event.code === "Enter" || event.code === "NumpadEnter") {
         controller.setEditingTab(undefined);
-        controller.doAction(Actions.renameTab(tabNode.getId(), (event.target as HTMLInputElement).value));
+        const name = (event.target as HTMLInputElement).value.trim();
+        // a blank or unchanged name renames nothing: committing a blank value would leave
+        // an empty tab button, and an unchanged value would record a no-op undo step
+        if (name !== "" && name !== tabNode.getName()) {
+            controller.doAction(Actions.renameTab(tabNode.getId(), name));
+        }
         tabButtonElement?.focus();
     }
 }

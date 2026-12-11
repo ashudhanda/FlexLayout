@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { Actions, IJsonModel, Model, TabNode } from "../src";
 import { ModelLayout } from "../src/model/ModelLayout";
-import { canDockToLayout, domId, findParentLayout, hasModifier, IKeyEventLike, toAriaKeyShortcuts } from "../src/view/Utils";
+import { canDockToLayout, domId, findParentLayout, handleRenameTextBoxKeyDown, hasModifier, IKeyEventLike, toAriaKeyShortcuts } from "../src/view/Utils";
 
 describe("domId", () => {
     it("replaces whitespace so the id is usable as an aria reference", () => {
@@ -130,5 +130,60 @@ describe("canDockToLayout / findParentLayout", () => {
         const bogus = layoutOfType("float");
         bogus.setType("bogus" as any);
         expect(canDockToLayout(tab("t1"), bogus)).equal(false);
+    });
+});
+
+describe("handleRenameTextBoxKeyDown", () => {
+    const makeTab = () => {
+        const model = Model.fromJson({
+            global: {},
+            layout: { type: "row", children: [{ type: "tabset", id: "ts", children: [{ type: "tab", id: "t1", name: "Old", component: "c" }] }] },
+        } as IJsonModel);
+        return model.getNodeById("t1") as TabNode;
+    };
+    const keyEvent = (code: string, value: string) => ({ code, target: { value } }) as unknown as React.KeyboardEvent<HTMLInputElement>;
+    const fakeController = () => {
+        const dispatched: any[] = [];
+        let editing: any = "t1";
+        return {
+            controller: {
+                setEditingTab: (tab: any) => {
+                    editing = tab;
+                },
+                doAction: (action: any) => {
+                    dispatched.push(action);
+                },
+                isEditing: () => editing !== undefined,
+            } as any,
+            dispatched,
+        };
+    };
+
+    it("commits a changed name, trimmed", () => {
+        const { controller, dispatched } = fakeController();
+        handleRenameTextBoxKeyDown(keyEvent("Enter", "  New Name  "), controller, makeTab(), null);
+        expect(dispatched).toHaveLength(1);
+        expect(dispatched[0].type).toBe(Actions.RENAME_TAB);
+        expect(dispatched[0].data.text).toBe("New Name");
+    });
+
+    it("ignores a blank name and still ends the edit", () => {
+        const { controller, dispatched } = fakeController();
+        handleRenameTextBoxKeyDown(keyEvent("Enter", "   "), controller, makeTab(), null);
+        expect(dispatched).toHaveLength(0);
+        expect(controller.isEditing()).toBe(false);
+    });
+
+    it("ignores an unchanged name (no no-op undo step)", () => {
+        const { controller, dispatched } = fakeController();
+        handleRenameTextBoxKeyDown(keyEvent("NumpadEnter", "Old"), controller, makeTab(), null);
+        expect(dispatched).toHaveLength(0);
+    });
+
+    it("Escape cancels without renaming", () => {
+        const { controller, dispatched } = fakeController();
+        handleRenameTextBoxKeyDown(keyEvent("Escape", "New Name"), controller, makeTab(), null);
+        expect(dispatched).toHaveLength(0);
+        expect(controller.isEditing()).toBe(false);
     });
 });
