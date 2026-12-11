@@ -398,6 +398,8 @@ model.doAction(Actions.addTab(
 
 This example adds a new grid component to the center of the tabset with ID "1" at the first position (0). Use `-1` to add to the end of the tabs.
 
+Moving a whole row or tabset onto the center of another tabset (`Actions.moveNode(rowOrTabsetId, tabsetId, DockLocation.CENTER, -1)`) merges all of its tabs into that tabset; tab groups move as a unit, so their tabs stay grouped.
+
 Note: You can retrieve the ID of a node (e.g., the node returned by the `addTab` action) using `node.getId()`. If an ID wasn't assigned when the node was created, one will be generated for you in the form `#<uuid>` (e.g., `#0c459064-8dee-444e-8636-eb9ab910fb27`).
 
 Note: You can intercept actions resulting from GUI changes before they are applied by implementing the `onAction` callback property of the `Layout`.
