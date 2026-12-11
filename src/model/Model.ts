@@ -703,7 +703,7 @@ export class Model {
 
     /**
      * Finds the first/top left tab set of the given node.
-     * @param node The top node you want to begin searching from, deafults to the root node
+     * @param node The top node you want to begin searching from, defaults to the root node
      * @returns The first Tab Set
      */
     getFirstTabSet(node = this.layouts.get(Model.MAIN_LAYOUT_ID)!.getRootRow() as Node): TabSetNode | undefined {

@@ -562,7 +562,7 @@ export class TabSetNode extends Node implements IDraggable, IDropTarget {
                 moveNode.addChild(dragNode);
             } else if (dragNode instanceof RowNode) {
                 const parent = this.getParent()! as RowNode;
-                // need to turn round if same orientation unless docking oposite direction
+                // need to turn round if same orientation unless docking opposite direction
                 if (dragNode.getOrientation() === parent.getOrientation() && (location.getOrientation() === parent.getOrientation() || location === DockLocation.CENTER)) {
                     const node = new RowNode(this.model, {});
                     node.addChild(dragNode);

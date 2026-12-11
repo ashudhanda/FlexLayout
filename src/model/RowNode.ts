@@ -461,7 +461,7 @@ export class RowNode extends Node implements IDropTarget {
         let node: TabSetNode | RowNode | undefined;
         if (dragNode instanceof TabSetNode || dragNode instanceof RowNode) {
             node = dragNode;
-            // need to turn round if same orientation unless docking oposite direction
+            // need to turn round if same orientation unless docking opposite direction
             if (node instanceof RowNode && node.getOrientation() === this.getOrientation() && (location.getOrientation() === this.getOrientation() || location === DockLocation.CENTER)) {
                 node = new RowNode(this.model, {});
                 node.addChild(dragNode);
