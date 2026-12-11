@@ -1,3 +1,9 @@
+## Unreleased
+* **Fixed:** Moving a row or tabset onto the center of a tabset no longer duplicated tabs or lost tab groups (and no longer hung when the target tabset was inside the moved row).
+* **Fixed:** Clearing a tab's name in the rename box (or pressing Enter without changing it) no longer renames the tab to an empty string or records a no-op undo step; the name is trimmed.
+* **Fixed:** Layouts with an unknown type (e.g. hand-edited JSON) now sort after window/tab/float layouts instead of leaving the order up to the sort implementation.
+* **Fixed:** `pnpm typecheck` failed on the demo's MUI slider variant (`success` prop implicitly `any`).
+
 ## 0.10.6 - 2026-08-25
 * **Added:** Tab groups (Chrome-style colored group pills). A new `tabgroup` node type holds tabs as children and renders a colored pill in the tab strip; clicking a pill collapses/expands its tabs, and right-clicking offers rename, color, collapse/expand and ungroup. Groups support drag-and-drop: drop a tab onto a pill to add it, drag a tab out to remove it, and drag the pill to reorder or move the whole group.
 * **Added:** New actions `Actions.addTabToNewGroup(tabNodeId, name?, color?)`, `Actions.ungroup(groupNodeId)` and `Actions.removeTabFromGroup(tabNodeId)`.
