@@ -1366,3 +1366,27 @@ describe("getAttributeOwn", () => {
         expect(tab.getAttributeOwn("nonexistent")).toBeUndefined();
     });
 });
+
+describe("sortLayouts", () => {
+    it("orders window, tab and float layouts and sorts unknown types last", () => {
+        const subLayout = (type: string, tabId: string) => ({
+            type,
+            rect: { x: 0, y: 0, width: 100, height: 100 },
+            layout: { type: "row", children: [{ type: "tabset", children: [{ type: "tab", id: tabId, name: tabId }] }] },
+        });
+        const model = Model.fromJson({
+            global: {},
+            layout: { type: "row", children: [{ type: "tabset", children: [{ type: "tab", id: "t0", name: "Main" }] }] },
+            subLayouts: {
+                bogus: subLayout("bogus", "tb"),
+                float1: subLayout("float", "tf"),
+                tab1: subLayout("tab", "tt"),
+                win1: subLayout("window", "tw"),
+            },
+        } as IJsonModel);
+        model.sortLayouts();
+        const types = [...model.getLayouts().values()].map((l) => l.getType());
+        // the main layout is a window, so windows come first, then tab, float, unknown last
+        expect(types).toEqual(["window", "window", "tab", "float", "bogus"]);
+    });
+});

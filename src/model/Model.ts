@@ -869,10 +869,12 @@ export class Model {
 
     /** @internal */
     sortLayouts() {
-        const priority: any = { window: 1, tab: 2, float: 3 };
+        // unknown types (e.g. hand-edited JSON) sort after the known ones instead of
+        // producing NaN, which would leave their order up to the engine
+        const priority: Record<string, number> = { window: 1, tab: 2, float: 3 };
 
         const sorted = Array.from(this.getLayouts().values()).sort((a, b) => {
-            return priority[a.getType()] - priority[b.getType()];
+            return (priority[a.getType()] ?? 99) - (priority[b.getType()] ?? 99);
         });
         this.layouts.clear();
         sorted.forEach((layout) => this.layouts.set(layout.getLayoutId(), layout));
