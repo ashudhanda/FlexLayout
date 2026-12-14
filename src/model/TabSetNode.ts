@@ -16,7 +16,7 @@ import { Node } from "./Node";
 import { RowNode } from "./RowNode";
 import { findStripDrop } from "./StripDrop";
 import { TabNode } from "./TabNode";
-import { adjustSelectedIndex, adjustSelectedIndexAfterInsert } from "./Utils";
+import { adjustSelectedIndex } from "./Utils";
 
 export class TabSetNode extends Node implements IDraggable, IDropTarget {
     static readonly TYPE = "tabset";
@@ -416,6 +416,21 @@ export class TabSetNode extends Node implements IDraggable, IDropTarget {
         return dropInfo;
     }
 
+    /** @internal after merging a row/tabset into this tabset, keep the previously selected
+     *  tab selected. Restoring by identity (not by shifting the index by the insert
+     *  position) is required when groups are present: the insert position counts
+     *  children, while the selected index counts visible tabs. */
+    private restoreSelectedAfterMerge(selectedTab: TabNode | undefined) {
+        const idx = selectedTab !== undefined ? this.getTabNodes().indexOf(selectedTab) : -1;
+        if (idx !== -1) {
+            this.setSelected(idx);
+        } else if (this.getSelected() === -1 && this.children.length > 0) {
+            this.setSelected(0);
+        } else {
+            this.repairSelected();
+        }
+    }
+
     /** @internal */
     delete() {
         const layoutId = this.getLayoutId();
@@ -512,7 +527,6 @@ export class TabSetNode extends Node implements IDraggable, IDropTarget {
                     this.repairSelected();
                 }
             } else if (dragNode instanceof RowNode) {
-                const firstInsertPos = insertPos;
                 // snapshot the row's tabsets first: moving children mutates the tree, so a live
                 // forEachNode walk would re-visit tabs as they land in the target (and loop
                 // forever when the target tabset is inside the dragged row)
@@ -522,7 +536,6 @@ export class TabSetNode extends Node implements IDraggable, IDropTarget {
                         tabsets.push(child);
                     }
                 }, 0);
-                const visibleBefore = this.getTabNodes().length;
                 for (const tabset of tabsets) {
                     // move each child (tab or group) out of its tabset: groups survive the merge,
                     // and no tab is left listed in two tabsets
@@ -532,9 +545,8 @@ export class TabSetNode extends Node implements IDraggable, IDropTarget {
                         insertPos++;
                     }
                 }
-                adjustSelectedIndexAfterInsert(this, firstInsertPos, this.getTabNodes().length - visibleBefore);
+                this.restoreSelectedAfterMerge(selectedTab);
             } else {
-                const firstInsertPos = insertPos;
                 // snapshot the children first: addChild does not detach a child from its old
                 // parent, so iterating the live array would leave every moved child listed
                 // in both tabsets
@@ -543,10 +555,7 @@ export class TabSetNode extends Node implements IDraggable, IDropTarget {
                     this.addChild(child, insertPos);
                     insertPos++;
                 }
-                adjustSelectedIndexAfterInsert(this, firstInsertPos, insertPos - firstInsertPos);
-                if (this.getSelected() === -1 && this.children.length > 0) {
-                    this.setSelected(0);
-                }
+                this.restoreSelectedAfterMerge(selectedTab);
             }
             this.model.setActiveTabset(this, this.parent!.getLayoutId());
         } else {

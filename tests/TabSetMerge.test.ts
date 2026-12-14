@@ -124,4 +124,27 @@ describe("merging a row/tabset into a tabset (CENTER)", () => {
         // the (now orphaned) source tabset no longer lists the moved tabs
         expect(source.getChildren()).toHaveLength(0);
     });
+
+    it("merging after the selected tab keeps it selected when a group precedes it", () => {
+        const model = Model.fromJson({
+            global: {},
+            layout: {
+                type: "row",
+                children: [
+                    {
+                        type: "tabset",
+                        id: "ts-a",
+                        selected: 3,
+                        children: [{ type: "tabgroup", id: "g1", name: "G", children: [tab("a1"), tab("a2"), tab("a3")] }, tab("a4")],
+                    },
+                    { type: "tabset", id: "ts-b", children: [tab("b1")] },
+                ],
+            },
+        } as IJsonModel);
+        // insert position 2 is after a4 in child terms, but a4's flat selected index
+        // is 3: shifting the selection by the child insert position selected b1 instead
+        model.doAction(Actions.moveNode("ts-b", "ts-a", DockLocation.CENTER, 2));
+        const tsA = model.getNodeById("ts-a") as TabSetNode;
+        expect(tsA.getSelectedNode()?.getId()).toBe("a4");
+    });
 });
