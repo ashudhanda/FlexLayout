@@ -281,6 +281,16 @@ export class Model {
                 const tabNode = this.idMap.get(action.data.tabNode);
                 if (tabNode instanceof TabNode) {
                     const parent = tabNode.getTabContainer();
+                    if (!(parent instanceof BorderNode) && !(parent instanceof TabSetNode)) {
+                        break; // no containing tabset/border (e.g. a detached tab)
+                    }
+                    // a tab inside a collapsed group is not in the visible tab list:
+                    // selecting it opens the group (as dropping into a closed group does)
+                    // instead of setting the selection to -1 and showing nothing
+                    const group = tabNode.getParent();
+                    if (group instanceof TabGroupNode && !group.isOpened()) {
+                        group.setOpened(true);
+                    }
                     const pos = parent.getTabNodes().indexOf(tabNode);
 
                     if (parent instanceof BorderNode) {

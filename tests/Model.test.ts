@@ -1152,6 +1152,35 @@ describe("Tree", function () {
                 expect(tabs).equal("/ts0/t0[One]*,/ts0/t1[newtab1],/ts1/t0[Two]*");
             });
 
+            it("selecting a tab in a collapsed group opens the group and selects it", () => {
+                model = Model.fromJson({
+                    global: {},
+                    layout: {
+                        type: "row",
+                        children: [
+                            {
+                                type: "tabset",
+                                id: "A",
+                                selected: 0,
+                                children: [
+                                    { type: "tab", id: "a1", name: "A1" },
+                                    {
+                                        type: "tabgroup",
+                                        id: "g1",
+                                        name: "G",
+                                        opened: false,
+                                        children: [{ type: "tab", id: "a2", name: "A2" }],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                } as IJsonModel);
+                model.doAction(Actions.selectTab("a2"));
+                const tsA = model.getNodeById("A") as TabSetNode;
+                expect(tsA.getSelectedNode()?.getId()).equal("a2");
+            });
+
             it("set active tabset", () => {
                 const ts0 = tabset("/ts0");
                 const ts1 = tabset("/ts1");
