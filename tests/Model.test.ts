@@ -642,6 +642,47 @@ describe("Tree", function () {
             });
         });
 
+        describe("Selection preserved on edge dock", () => {
+            it("docking an unselected tab to the root edge keeps the source selection", () => {
+                model = Model.fromJson({
+                    global: {},
+                    borders: [
+                        {
+                            type: "border",
+                            location: "left",
+                            selected: 1,
+                            children: [
+                                { type: "tab", id: "l1", name: "L1" },
+                                { type: "tab", id: "l2", name: "L2" },
+                            ],
+                        },
+                    ],
+                    layout: {
+                        type: "row",
+                        id: "root",
+                        children: [
+                            {
+                                type: "tabset",
+                                id: "A",
+                                selected: 2,
+                                children: [
+                                    { type: "tab", id: "a1", name: "A1" },
+                                    { type: "tab", id: "a2", name: "A2" },
+                                    { type: "tab", id: "a3", name: "A3" },
+                                ],
+                            },
+                        ],
+                    },
+                } as IJsonModel);
+                model.doAction(Actions.moveNode("a1", "root", DockLocation.LEFT, -1));
+                expect((model.getNodeById("A") as TabSetNode).getSelectedNode()?.getId()).equal("a3");
+
+                model.doAction(Actions.moveNode("l1", "root", DockLocation.RIGHT, -1));
+                const border = model.getBorderSet().getBorders()[0];
+                expect(border.getSelectedNode()?.getId()).equal("l2");
+            });
+        });
+
         describe("Selection preserved on insert", () => {
             it("add tab before selected keeps same tab selected (tabset)", () => {
                 model = Model.fromJson({

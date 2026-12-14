@@ -446,16 +446,33 @@ export class RowNode extends Node implements IDropTarget {
 
         const parent = dragNode.getParent();
 
+        // the tabset/border the drag leaves (walking up through a group), and its
+        // selected tab, so the selection can be preserved by identity below
+        const container = dragNode instanceof TabNode ? dragNode.getTabContainer() : parent instanceof TabSetNode || parent instanceof BorderNode ? parent : undefined;
+        const selectedTab = container?.getSelectedNode();
+
         if (parent) {
             parent.removeChild(dragNode);
+            if (parent.getType() === "tabgroup" && parent.getChildren().length === 0) {
+                // a group emptied by the drag is deleted, as on the other drop paths
+                container?.removeChild(parent);
+            }
         }
 
-        if (parent !== undefined && parent! instanceof TabSetNode) {
-            parent.setSelected(0);
-        }
-
-        if (parent !== undefined && parent! instanceof BorderNode) {
-            parent.setSelected(-1);
+        if (container instanceof TabSetNode) {
+            // keep the same tab selected (the old code reset the selection to the
+            // first tab even when an unselected tab was docked to the edge)
+            const idx = selectedTab !== undefined ? container.getTabNodes().indexOf(selectedTab) : -1;
+            if (idx !== -1) {
+                container.setSelected(idx);
+            } else {
+                container.repairSelected();
+            }
+        } else if (container instanceof BorderNode) {
+            // deselect only when the selected tab itself left; docking an unselected
+            // border tab to the edge must not close the border panel
+            const idx = selectedTab !== undefined ? container.getTabNodes().indexOf(selectedTab) : -1;
+            container.setSelected(idx);
         }
 
         let node: TabSetNode | RowNode | undefined;
