@@ -153,13 +153,31 @@ export class Model {
                 const fromNode = this.idMap.get(action.data.fromNode) as Node & IDraggable;
 
                 if (fromNode instanceof TabNode || fromNode instanceof TabSetNode || fromNode instanceof RowNode || fromNode instanceof TabGroupNode) {
-                    if (fromNode === this.getMaximizedTabset(fromNode.getLayoutId())) {
-                        const fromLayout = this.layouts.get(fromNode.getLayoutId())!;
-                        fromLayout.setMaximizedTabSet(undefined);
-                    }
                     const toNode = this.idMap.get(action.data.toNode) as Node & IDropTarget;
                     if (toNode instanceof TabSetNode || toNode instanceof BorderNode || toNode instanceof RowNode || toNode instanceof TabGroupNode) {
-                        toNode.drop(fromNode, DockLocation.getByName(action.data.location), action.data.index, action.data.select);
+                        // moving a node into itself or one of its own descendants can never
+                        // work: the drop detaches the subtree first, so the target vanishes
+                        // with it (losing the whole subtree, or recursing until stack overflow
+                        // for the root row). Treat it as a no-op, like a tabset dropped on itself.
+                        let insideFromNode = false;
+                        for (let n: Node | undefined = toNode; n !== undefined; n = n.getParent()) {
+                            if (n === fromNode) {
+                                insideFromNode = true;
+                                break;
+                            }
+                        }
+                        // exception: merging the root row (which has no parent to be detached
+                        // from) into the center of one of its tabsets collapses the layout
+                        // into that tabset and is supported
+                        const rootRowMerge =
+                            fromNode instanceof RowNode && fromNode.getParent() === undefined && toNode instanceof TabSetNode && action.data.location === DockLocation.CENTER.getName();
+                        if (!insideFromNode || rootRowMerge) {
+                            if (fromNode === this.getMaximizedTabset(fromNode.getLayoutId())) {
+                                const fromLayout = this.layouts.get(fromNode.getLayoutId())!;
+                                fromLayout.setMaximizedTabSet(undefined);
+                            }
+                            toNode.drop(fromNode, DockLocation.getByName(action.data.location), action.data.index, action.data.select);
+                        }
                     }
                 }
                 break;

@@ -88,6 +88,39 @@ describe("Tree", function () {
             doAction(Actions.adjustWeights("unknown", [1, 2]));
         });
 
+        it("moving a node into itself or a descendant is a no-op, not data loss", function () {
+            const json = {
+                global: {},
+                layout: {
+                    type: "row",
+                    id: "root",
+                    children: [
+                        {
+                            type: "row",
+                            id: "r1",
+                            children: [
+                                { type: "tabset", id: "A", children: [{ type: "tab", id: "a1", name: "A1" }] },
+                                { type: "tabset", id: "B", children: [{ type: "tab", id: "b1", name: "B1" }] },
+                            ],
+                        },
+                        { type: "tabset", id: "C", children: [{ type: "tab", id: "c1", name: "C1" }] },
+                    ],
+                },
+            } as IJsonModel;
+            for (const [from, to, location] of [
+                ["r1", "A", DockLocation.CENTER],
+                ["r1", "A", DockLocation.LEFT],
+                ["r1", "r1", DockLocation.CENTER],
+                ["root", "root", DockLocation.CENTER],
+                ["root", "C", DockLocation.LEFT],
+            ] as const) {
+                model = Model.fromJson(json);
+                const before = JSON.stringify(model.toJson().layout);
+                expect(() => model.doAction(Actions.moveNode(from, to, location, -1))).not.toThrow();
+                expect(JSON.stringify(model.toJson().layout)).equal(before);
+            }
+        });
+
         it("clamps an out of range border selected index from json", function () {
             model = Model.fromJson({
                 global: {},
