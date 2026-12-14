@@ -179,9 +179,17 @@ export class Model {
                     // so a tab hosting a non-closeable sublayout is not force-closed - matching the
                     // deleteTab / drag close paths
                     const children = [...node.getChildren()];
-                    for (let i = 0; i < children.length; i++) {
-                        const child = children[i];
-                        if ((child as TabNode).isCloseable()) {
+                    for (const child of children) {
+                        if (child instanceof TabGroupNode) {
+                            // a group has no delete() of its own: delete its closeable tabs
+                            // (the group removes itself when its last tab leaves, and stays
+                            // if a non-closeable tab remains)
+                            for (const tab of [...child.getChildren()] as TabNode[]) {
+                                if (tab.isCloseable()) {
+                                    tab.delete();
+                                }
+                            }
+                        } else if ((child as TabNode).isCloseable()) {
                             (child as TabNode).delete();
                         }
                     }

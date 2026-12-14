@@ -934,6 +934,41 @@ describe("Tree", function () {
                 expect(tabs).equal("/ts0/t0[Three]*");
             });
 
+            it("delete tabset containing a tab group", () => {
+                model = Model.fromJson({
+                    global: {},
+                    layout: {
+                        type: "row",
+                        children: [
+                            {
+                                type: "tabset",
+                                id: "A",
+                                children: [
+                                    {
+                                        type: "tabgroup",
+                                        id: "g1",
+                                        name: "G",
+                                        children: [
+                                            { type: "tab", id: "a1", name: "A1" },
+                                            { type: "tab", id: "a2", name: "A2", enableClose: false },
+                                        ],
+                                    },
+                                    { type: "tab", id: "a3", name: "A3" },
+                                ],
+                            },
+                            { type: "tabset", id: "B", children: [{ type: "tab", id: "b1", name: "B1" }] },
+                        ],
+                    },
+                } as IJsonModel);
+                // the closeable grouped tab is deleted; the non-closeable one keeps
+                // its group (and therefore the tabset) alive instead of throwing
+                expect(() => model.doAction(Actions.deleteTabset("A"))).not.toThrow();
+                expect(model.getNodeById("a1")).equal(undefined);
+                expect(model.getNodeById("a3")).equal(undefined);
+                expect(model.getNodeById("a2")).not.equal(undefined);
+                expect(model.getNodeById("A")).not.equal(undefined);
+            });
+
             it("delete tab from borders", () => {
                 model = Model.fromJson(withBorders);
                 textRender(model);
