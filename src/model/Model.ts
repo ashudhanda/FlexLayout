@@ -25,6 +25,16 @@ export const DefaultMin = 1;
 /** @internal */
 export const DefaultMax = 99999;
 
+/** @internal a Rect from an action payload, or undefined when the payload is missing or
+ *  non-finite (a NaN/undefined rect would poison the layout and crash toJson). Negative
+ *  sizes are clamped to zero, matching Rect.styleWithPosition. */
+function validRect(rect: { x: number; y: number; width: number; height: number } | undefined | null): Rect | undefined {
+    if (rect == null || ![rect.x, rect.y, rect.width, rect.height].every((v) => typeof v === "number" && Number.isFinite(v))) {
+        return undefined;
+    }
+    return new Rect(rect.x, rect.y, Math.max(0, rect.width), Math.max(0, rect.height));
+}
+
 /**
  * A change listener that observes the model around each action. Register it with
  * `Model.addChangeListener`. Both callbacks are optional; `onBeforeAction` is called with the
@@ -312,9 +322,9 @@ export class Model {
                     const c = row.getChildren();
                     for (let i = 0; i < c.length; i++) {
                         const n = c[i] as TabSetNode | RowNode;
-                        if (typeof weights?.[i] === "number" && Number.isFinite(weights[i])) {
-                            // ignore missing/non-finite weights rather than poisoning the layout with
-                            // undefined/Infinity/NaN weights
+                        if (typeof weights?.[i] === "number" && Number.isFinite(weights[i]) && weights[i] > 0) {
+                            // ignore missing/non-finite/non-positive weights rather than poisoning
+                            // the layout (calculateSplit likewise never emits a weight of zero)
                             n.setWeight(weights[i]);
                         }
                     }
@@ -323,8 +333,10 @@ export class Model {
             }
             case Actions.ADJUST_BORDER_SPLIT: {
                 const node = this.idMap.get(action.data.node);
-                if (node instanceof BorderNode) {
-                    node.setSize(action.data.size);
+                if (node instanceof BorderNode && typeof action.data.size === "number" && Number.isFinite(action.data.size)) {
+                    // a NaN size would poison every later layout pass; negative sizes
+                    // clamp to zero, as in BorderNode.calculateSplit
+                    node.setSize(Math.max(0, action.data.size));
                 }
                 break;
             }
@@ -538,7 +550,7 @@ export class Model {
 
             case Actions.CREATE_SUBLAYOUT: {
                 const layoutId = randomUUID();
-                const layout = new ModelLayout(layoutId, this.getNextSubLayoutId(), action.data.type || "window", Rect.fromJson(action.data.rect));
+                const layout = new ModelLayout(layoutId, this.getNextSubLayoutId(), action.data.type || "window", validRect(action.data.rect) ?? new Rect(50, 50, 600, 400));
                 const row = RowNode.fromJson(action.data.layout, this, layout);
                 layout.setRootRow(row);
                 this.layouts.set(layoutId, layout);
@@ -548,7 +560,7 @@ export class Model {
 
             case Actions.CLOSE_POPOUT: {
                 const oldLayout = this.layouts.get(action.data.layoutId);
-                if (oldLayout) {
+                if (oldLayout && !oldLayout.isMainLayout()) {
                     oldLayout.setType("float");
                     // the main layout may not be mounted (e.g. the popout is closed
                     // before first render, or the model is used headless): only
@@ -566,7 +578,7 @@ export class Model {
             case Actions.MOVE_POPOUT_TO_FRONT: {
                 const layoutId = action.data.layoutId;
                 const layout = this.layouts.get(layoutId);
-                if (layout) {
+                if (layout && !layout.isMainLayout()) {
                     this.layouts.delete(layoutId);
                     this.layouts.set(layoutId, layout);
                 }
@@ -576,8 +588,9 @@ export class Model {
             case Actions.MOVE_FLOAT: {
                 const layoutId = action.data.layoutId;
                 const layout = this.layouts.get(layoutId);
-                if (layout) {
-                    layout.setRect(action.data.rect);
+                const rect = validRect(action.data.rect);
+                if (layout && rect !== undefined) {
+                    layout.setRect(rect);
                 }
                 break;
             }
@@ -586,8 +599,9 @@ export class Model {
                 const layout = this.layouts.get(action.data.layoutId);
                 if (layout && !layout.isMainLayout() && layout.getType() === "float") {
                     layout.setType("window");
-                    if (action.data.rect) {
-                        layout.setRect(Rect.fromJson(action.data.rect));
+                    const rect = validRect(action.data.rect);
+                    if (rect !== undefined) {
+                        layout.setRect(rect);
                     }
                 }
                 break;

@@ -88,6 +88,50 @@ describe("Tree", function () {
             doAction(Actions.adjustWeights("unknown", [1, 2]));
         });
 
+        it("ignores invalid weights, border sizes and float rects in actions", function () {
+            model = Model.fromJson({
+                global: {},
+                borders: [{ type: "border", location: "left", selected: 0, children: [{ type: "tab", id: "l1", name: "L1" }] }],
+                layout: {
+                    type: "row",
+                    id: "root",
+                    children: [
+                        { type: "tabset", id: "A", children: [{ type: "tab", id: "a1", name: "A1" }] },
+                        { type: "tabset", id: "B", children: [{ type: "tab", id: "b1", name: "B1" }] },
+                    ],
+                },
+            } as IJsonModel);
+            const weightA = (model.getNodeById("A") as TabSetNode).getWeight();
+            model.doAction(Actions.adjustWeights("root", [-50, 0]));
+            expect((model.getNodeById("A") as TabSetNode).getWeight()).equal(weightA);
+            expect((model.getNodeById("B") as TabSetNode).getWeight()).greaterThan(0);
+
+            const border = model.getBorderSet().getBorders()[0];
+            const size = border.getSize();
+            model.doAction(Actions.adjustBorderSplit(border.getId(), NaN));
+            expect(border.getSize()).equal(size);
+            model.doAction(Actions.adjustBorderSplit(border.getId(), -100));
+            expect(border.getSize()).equal(0);
+
+            model.doAction(Actions.popoutTabset("B", "float"));
+            const floatId = model.getNodeById("B")!.getLayoutId();
+            const rectBefore = model.getLayouts().get(floatId)!.getRect().toString();
+            model.doAction(Actions.moveFloat(floatId, undefined as any));
+            model.doAction(Actions.moveFloat(floatId, new Rect(NaN, 0, 100, 100)));
+            expect(model.getLayouts().get(floatId)!.getRect().toString()).equal(rectBefore);
+            expect(() => model.toJson()).not.toThrow();
+
+            // the main layout is not a popout: closing / fronting it must not convert or reorder it
+            model.doAction(Actions.closePopout(Model.MAIN_LAYOUT_ID));
+            model.doAction(Actions.movePopoutToFront(Model.MAIN_LAYOUT_ID));
+            expect(model.getMainLayout().getType()).equal("window");
+            expect([...model.getLayouts().keys()][0]).equal(Model.MAIN_LAYOUT_ID);
+
+            // a missing sublayout rect falls back to a default instead of throwing
+            const subId = model.doAction(Actions.createSubLayout({ type: "row", children: [{ type: "tabset", children: [{ type: "tab", name: "X" }] }] } as any, undefined as any, "float"));
+            expect(model.getLayouts().get(subId)!.getRect().width).greaterThan(0);
+        });
+
         it("moving a node into itself or a descendant is a no-op, not data loss", function () {
             const json = {
                 global: {},
