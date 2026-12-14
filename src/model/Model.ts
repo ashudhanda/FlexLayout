@@ -300,16 +300,19 @@ export class Model {
                 break;
             }
             case Actions.SET_ACTIVE_TABSET: {
-                const layoutId = action.data.layoutId ? action.data.layoutId : Model.MAIN_LAYOUT_ID;
-                const layout = this.layouts.get(layoutId);
-                if (layout !== undefined) {
+                if (action.data.tabsetNode === undefined) {
+                    const layout = this.layouts.get(action.data.layoutId ? action.data.layoutId : Model.MAIN_LAYOUT_ID);
                     // ignore unknown layout ids rather than throwing
-                    if (action.data.tabsetNode === undefined) {
-                        layout.setActiveTabSet(undefined);
-                    } else {
-                        const tabsetNode = this.idMap.get(action.data.tabsetNode);
-                        if (tabsetNode instanceof TabSetNode) {
-                            layout.setActiveTabSet(tabsetNode);
+                    layout?.setActiveTabSet(undefined);
+                } else {
+                    const tabsetNode = this.idMap.get(action.data.tabsetNode);
+                    if (tabsetNode instanceof TabSetNode) {
+                        // a tabset can only be active in its own layout: default to that
+                        // layout when none is given, and ignore a mismatched layoutId
+                        // rather than marking a popout tabset active in the main layout
+                        const layoutId = action.data.layoutId ? action.data.layoutId : tabsetNode.getLayoutId();
+                        if (layoutId === tabsetNode.getLayoutId()) {
+                            this.layouts.get(layoutId)?.setActiveTabSet(tabsetNode);
                         }
                     }
                 }
@@ -341,10 +344,12 @@ export class Model {
                 break;
             }
             case Actions.MAXIMIZE_TOGGLE: {
-                const layoutId = action.data.layoutId ? action.data.layoutId : Model.MAIN_LAYOUT_ID;
-                const layout = this.layouts.get(layoutId);
                 const node = this.idMap.get(action.data.node);
-                if (layout !== undefined && node instanceof TabSetNode) {
+                // as with setActiveTabset: default to the tabset's own layout and ignore
+                // a mismatched layoutId, so a popout tabset is never maximized in main
+                const layoutId = action.data.layoutId ? action.data.layoutId : node instanceof TabSetNode ? node.getLayoutId() : Model.MAIN_LAYOUT_ID;
+                const layout = this.layouts.get(layoutId);
+                if (layout !== undefined && node instanceof TabSetNode && node.getLayoutId() === layoutId) {
                     if (node === layout.getMaximizedTabSet()) {
                         layout.setMaximizedTabSet(undefined);
                     } else {

@@ -88,6 +88,28 @@ describe("Tree", function () {
             doAction(Actions.adjustWeights("unknown", [1, 2]));
         });
 
+        it("maximize/setActive target the tabset's own layout, never another layout", function () {
+            model = Model.fromJson(twoTabs);
+            textRender(model);
+            const tsB = tabset("/ts1");
+            doAction(Actions.popoutTabset(tsB.getId()));
+            const popoutId = tsB.getLayoutId();
+            expect(popoutId).not.equal(Model.MAIN_LAYOUT_ID);
+
+            // no layoutId: defaults to the tabset's own (popout) layout
+            model.doAction(Actions.maximizeToggle(tsB.getId()));
+            expect(model.getMaximizedTabset(popoutId)).equal(tsB);
+            expect(model.getMaximizedTabset()).equal(undefined);
+            model.doAction(Actions.setActiveTabset(tsB.getId()));
+            expect(model.getActiveTabset(popoutId)).equal(tsB);
+            expect(model.getActiveTabset()).not.equal(tsB);
+
+            // an explicit mismatched layoutId is ignored
+            model.doAction(Actions.maximizeToggle(tsB.getId(), Model.MAIN_LAYOUT_ID));
+            expect(model.getMaximizedTabset()).equal(undefined);
+            expect(model.getMaximizedTabset(popoutId)).equal(tsB);
+        });
+
         it("ignores invalid weights, border sizes and float rects in actions", function () {
             model = Model.fromJson({
                 global: {},
