@@ -14,7 +14,7 @@ import { Node } from "./Node";
 import { findStripDrop } from "./StripDrop";
 import { TabNode } from "./TabNode";
 import { TabSetNode } from "./TabSetNode";
-import { adjustSelectedIndex } from "./Utils";
+import { adjustSelectedIndex, normalizeSelectedIndex } from "./Utils";
 
 export class BorderNode extends Node implements IDropTarget {
     static readonly TYPE = "border";
@@ -36,10 +36,9 @@ export class BorderNode extends Node implements IDropTarget {
             });
         }
 
-        if (border.getSelected() >= border.getTabNodes().length) {
-            // clamp out-of-range selected index from json to prevent children[selected] crash
-            border.setSelected(border.getTabNodes().length - 1);
-        }
+        // normalize the loaded selected index (fractional, negative or out-of-range
+        // values from json would select no tab at all)
+        border.setSelected(border.getSelected());
 
         return border;
     }
@@ -156,15 +155,7 @@ export class BorderNode extends Node implements IDropTarget {
 
     /** @internal clamps the flat selected index so it always refers to a visible tab */
     repairSelected() {
-        const tabs = this.getTabNodes();
-        if (tabs.length === 0) {
-            this.setSelected(-1);
-        } else {
-            const selected = this.getSelected();
-            if (selected !== -1 && selected >= tabs.length) {
-                this.setSelected(tabs.length - 1);
-            }
-        }
+        this.setSelected(this.getSelected());
     }
 
     getOrientation() {
@@ -224,7 +215,9 @@ export class BorderNode extends Node implements IDropTarget {
 
     /** @internal */
     setSelected(index: number) {
-        this.attributes.selected = index;
+        // normalize so a fractional/out-of-range index can never leave the border
+        // with a selection that matches no tab; an invalid index closes the border
+        this.attributes.selected = normalizeSelectedIndex(index, this.getTabNodes().length, -1);
     }
 
     /** @internal */

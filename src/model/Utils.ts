@@ -3,6 +3,27 @@ import { BorderNode } from "./BorderNode";
 import { RowNode } from "./RowNode";
 import { TabGroupNode } from "./TabGroupNode";
 
+/**
+ * Normalize a flat selected-tab index: it must be an integer in [-1, tabCount - 1]
+ * (-1 = no tab selected). A fractional, out-of-range or non-finite index (from
+ * hand-edited JSON or a bad action payload) selects no tab at all when used as
+ * an array index, leaving the tabset/border showing nothing.
+ * @internal
+ */
+export function normalizeSelectedIndex(selected: number, tabCount: number, invalidFallback: number): number {
+    if (tabCount <= 0) {
+        return -1;
+    }
+    if (!Number.isFinite(selected)) {
+        return invalidFallback;
+    }
+    const floored = Math.floor(selected);
+    if (floored < 0) {
+        return -1;
+    }
+    return Math.min(floored, tabCount - 1);
+}
+
 /** @internal */
 export function adjustSelectedIndexAfterInsert(parent: TabSetNode | BorderNode | TabGroupNode, insertedIndex: number, count: number = 1) {
     // a group's children do not drive its container's selection (the container uses a flat tab

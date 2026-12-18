@@ -52,6 +52,50 @@ describe("Tree", function () {
             expect(tabs).equal("/ts0/t0[One],/ts0/t1[Two]*");
         });
 
+        it("normalizes a fractional selected index from the json", function () {
+            model = Model.fromJson({
+                global: {},
+                layout: {
+                    type: "row",
+                    children: [
+                        {
+                            type: "tabset",
+                            selected: 1.5,
+                            children: [
+                                { type: "tab", name: "One" },
+                                { type: "tab", name: "Two" },
+                            ],
+                        },
+                    ],
+                },
+            } as any);
+
+            textRender(model);
+            expect(tabs).equal("/ts0/t0[One],/ts0/t1[Two]*");
+        });
+
+        it("normalizes a selected index below -1 from the json", function () {
+            model = Model.fromJson({
+                global: {},
+                layout: {
+                    type: "row",
+                    children: [
+                        {
+                            type: "tabset",
+                            selected: -5,
+                            children: [
+                                { type: "tab", name: "One" },
+                                { type: "tab", name: "Two" },
+                            ],
+                        },
+                    ],
+                },
+            } as any);
+
+            const tabset = model.getFirstTabSet()!;
+            expect(tabset.getSelected()).toBe(-1);
+        });
+
         it("tolerates a dangling subLayoutId", function () {
             model = Model.fromJson({
                 global: {},

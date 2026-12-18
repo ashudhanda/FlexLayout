@@ -16,7 +16,7 @@ import { Node } from "./Node";
 import { RowNode } from "./RowNode";
 import { findStripDrop } from "./StripDrop";
 import { TabNode } from "./TabNode";
-import { adjustSelectedIndex } from "./Utils";
+import { adjustSelectedIndex, normalizeSelectedIndex } from "./Utils";
 
 export class TabSetNode extends Node implements IDraggable, IDropTarget {
     static readonly TYPE = "tabset";
@@ -36,11 +36,9 @@ export class TabSetNode extends Node implements IDraggable, IDropTarget {
                 }
             }
         }
-        if (newLayoutNode.children.length === 0) {
-            newLayoutNode.setSelected(-1);
-        } else if (newLayoutNode.getSelected() >= newLayoutNode.getTabNodes().length) {
-            newLayoutNode.setSelected(newLayoutNode.getTabNodes().length - 1);
-        }
+        // normalize the loaded selected index (fractional, negative or out-of-range
+        // values from json would select no tab at all)
+        newLayoutNode.setSelected(newLayoutNode.getSelected());
 
         if (json.maximized === true) {
             layout.setMaximizedTabSet(newLayoutNode);
@@ -120,15 +118,7 @@ export class TabSetNode extends Node implements IDraggable, IDropTarget {
 
     /** @internal clamps the flat selected index so it always refers to a visible tab */
     repairSelected() {
-        const tabs = this.getTabNodes();
-        if (tabs.length === 0) {
-            this.setSelected(-1);
-        } else {
-            const selected = this.getSelected();
-            if (selected !== -1 && selected >= tabs.length) {
-                this.setSelected(tabs.length - 1);
-            }
-        }
+        this.setSelected(this.getSelected());
     }
 
     /** @internal */
@@ -342,7 +332,10 @@ export class TabSetNode extends Node implements IDraggable, IDropTarget {
 
     /** @internal */
     setSelected(index: number) {
-        this.attributes.selected = index;
+        // normalize so a fractional/out-of-range index can never leave the tabset
+        // with a selection that matches no tab; an invalid index falls back to the last tab
+        const tabCount = this.getTabNodes().length;
+        this.attributes.selected = normalizeSelectedIndex(index, tabCount, tabCount - 1);
     }
 
     /** @internal */
