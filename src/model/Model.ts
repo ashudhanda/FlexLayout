@@ -129,9 +129,15 @@ export class Model {
                 listener.onBeforeAction?.(action);
             }
         }
-        const returnVal = this.applyAction(action);
-
-        this.updateIdMap();
+        let returnVal: any;
+        try {
+            returnVal = this.applyAction(action);
+        } finally {
+            // an action that throws mid-apply (e.g. a duplicate id) may have partially
+            // mutated the tree: keep the id map consistent with the tree either way,
+            // so getNodeById never returns detached nodes until the next action
+            this.updateIdMap();
+        }
         // iterate a copy: listeners may remove themselves during dispatch (e.g. React unmount)
         for (const listener of [...this.changeListeners]) {
             if (typeof listener === "function") {
@@ -663,6 +669,11 @@ export class Model {
                 const group = action as GroupAction;
                 for (const sub of group.actions) {
                     this.applyAction(sub);
+                    // refresh the id map between sub-actions: later sub-actions resolve
+                    // node ids through it, so a stale map re-deletes an already-deleted
+                    // tab (firing close twice and clearing the selection) and rejects
+                    // delete-and-recreate of the same id within one batch
+                    this.updateIdMap();
                 }
                 break;
             }

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { Actions, GroupAction, IJsonModel, Model } from "../src";
+import { Actions, DockLocation, GroupAction, IJsonModel, Model } from "../src";
 
 const json: IJsonModel = {
     global: {},
@@ -87,5 +87,30 @@ describe("Actions.group / GroupAction", () => {
         model.doAction(Actions.group([]));
         expect(listener).toHaveBeenCalledTimes(1);
         expect(model.toJson()).toBeDefined();
+    });
+});
+
+describe("GroupAction id map freshness", () => {
+    it("deleting the same tab twice in one group deletes it once and keeps a selection", () => {
+        const closeListener = vi.fn();
+        model.getNodeById("t0")!.setEventListener("close", closeListener);
+        model.doAction(Actions.group([Actions.deleteTab("t0"), Actions.deleteTab("t0")]));
+        expect(model.getNodeById("t0")).toBeUndefined();
+        expect(closeListener).toHaveBeenCalledTimes(1);
+        const tabset = model.getNodeById("ts0") as any;
+        expect(tabset.getSelectedNode()?.getId()).toBe("t1");
+    });
+
+    it("delete-and-recreate of the same id works within one group", () => {
+        expect(() => model.doAction(Actions.group([Actions.deleteTab("t0"), Actions.addTab({ type: "tab", id: "t0", name: "Recreated" }, "ts0", DockLocation.CENTER, -1)]))).not.toThrow();
+        expect((model.getNodeById("t0") as any).getName()).toBe("Recreated");
+    });
+
+    it("a throwing action leaves the id map consistent with the tree", () => {
+        expect(() => model.doAction(Actions.addTab({ type: "tab", id: "t1", name: "Dupe" }, "ts0", DockLocation.CENTER, -1))).toThrow();
+        // the original t1 is still the node the map resolves, and no detached dupe leaks in
+        expect((model.getNodeById("t1") as any).getName()).toBe("Two");
+        const tabset = model.getNodeById("ts0") as any;
+        expect(tabset.getTabNodes().map((t: any) => t.getId())).toEqual(["t0", "t1", "t2"]);
     });
 });
