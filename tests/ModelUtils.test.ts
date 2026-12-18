@@ -40,13 +40,17 @@ describe("adjustSelectedIndexAfterInsert", () => {
         expect(ts.getSelected()).equal(2);
         adjustSelectedIndexAfterInsert(ts, 3); // after the selected tab -> unchanged
         expect(ts.getSelected()).equal(2);
-        adjustSelectedIndexAfterInsert(ts, 2, 2); // inserting two at the selected index
+        // inserting two real tabs at the selected index shifts it by two
+        ts.addChild(new TabNode(model, { type: "tab", name: "X" }), 2);
+        ts.addChild(new TabNode(model, { type: "tab", name: "Y" }), 3);
+        adjustSelectedIndexAfterInsert(ts, 2, 2);
         expect(ts.getSelected()).equal(4);
     });
 
     it("shifts the selected index when inserting at or before the selected tab (border)", () => {
         const b = border();
         b.setSelected(0);
+        b.addChild(new TabNode(model, { type: "tab", name: "X" }), 0);
         adjustSelectedIndexAfterInsert(b, 0);
         expect(b.getSelected()).equal(1);
     });
@@ -68,7 +72,7 @@ describe("adjustSelectedIndex", () => {
         const ts = tabset();
         ts.setSelected(2);
         ts.removeChild(tab("t0"));
-        adjustSelectedIndex(ts, 0);
+        adjustSelectedIndex(ts, tab("t0"), 0);
         expect(ts.getSelected()).equal(1);
     });
 
@@ -76,7 +80,7 @@ describe("adjustSelectedIndex", () => {
         const ts = tabset();
         ts.setSelected(0);
         ts.removeChild(tab("t2"));
-        adjustSelectedIndex(ts, 2);
+        adjustSelectedIndex(ts, tab("t2"), 2);
         expect(ts.getSelected()).equal(0);
     });
 
@@ -84,7 +88,7 @@ describe("adjustSelectedIndex", () => {
         const ts = tabset();
         ts.setSelected(1);
         ts.removeChild(tab("t1"));
-        adjustSelectedIndex(ts, 1);
+        adjustSelectedIndex(ts, tab("t1"), 1);
         // children are now [A, C]; the selection stays at index 1 pointing at C
         expect(ts.getSelected()).equal(1);
     });
@@ -93,7 +97,7 @@ describe("adjustSelectedIndex", () => {
         const ts = tabset();
         ts.setSelected(2);
         ts.removeChild(tab("t2"));
-        adjustSelectedIndex(ts, 2);
+        adjustSelectedIndex(ts, tab("t2"), 2);
         expect(ts.getSelected()).equal(1);
     });
 
@@ -103,7 +107,7 @@ describe("adjustSelectedIndex", () => {
         ts.removeChild(tab("t0"));
         ts.removeChild(tab("t1"));
         ts.removeChild(tab("t2"));
-        adjustSelectedIndex(ts, 0);
+        adjustSelectedIndex(ts, tab("t0"), 0);
         expect(ts.getSelected()).equal(-1);
     });
 
@@ -111,7 +115,7 @@ describe("adjustSelectedIndex", () => {
         const ts = tabset();
         ts.setSelected(-1);
         ts.removeChild(tab("t0"));
-        adjustSelectedIndex(ts, 0);
+        adjustSelectedIndex(ts, tab("t0"), 0);
         expect(ts.getSelected()).equal(-1);
     });
 
@@ -119,7 +123,7 @@ describe("adjustSelectedIndex", () => {
         const b = border();
         b.setSelected(0);
         b.removeChild(tab("b0"));
-        adjustSelectedIndex(b, 0);
+        adjustSelectedIndex(b, tab("b0"), 0);
         expect(b.getSelected()).equal(-1);
     });
 });

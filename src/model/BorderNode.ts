@@ -14,7 +14,7 @@ import { Node } from "./Node";
 import { findStripDrop } from "./StripDrop";
 import { TabNode } from "./TabNode";
 import { TabSetNode } from "./TabSetNode";
-import { adjustSelectedIndex, normalizeSelectedIndex } from "./Utils";
+import { adjustSelectedAfterFlatRemoval, adjustSelectedIndex, normalizeSelectedIndex, visibleTabCount } from "./Utils";
 
 export class BorderNode extends Node implements IDropTarget {
     static readonly TYPE = "border";
@@ -282,8 +282,8 @@ export class BorderNode extends Node implements IDropTarget {
 
     /** @internal */
     remove(node: TabNode) {
-        this.removeChild(node);
-        this.repairSelected();
+        const removedIndex = this.removeChild(node);
+        adjustSelectedIndex(this, node, removedIndex);
     }
 
     /** @internal */
@@ -328,19 +328,31 @@ export class BorderNode extends Node implements IDropTarget {
         if (dragParent !== undefined) {
             fromIndex = dragParent.removeChild(dragNode);
             if (dragNode instanceof TabGroupNode) {
-                // a whole group left its container: repair the container's flat selection
-                (dragParent as TabSetNode | BorderNode).repairSelected();
-            } else if (dragParent !== this && dragParent instanceof BorderNode && dragParent.getSelected() === fromIndex) {
+                // a whole group left its container: shift the container's flat
+                // selection past the group's old flat range
+                adjustSelectedIndex(dragParent, dragNode, fromIndex);
+            } else if (dragParent !== this && dragParent instanceof BorderNode && dragParent.getSelectedNode() === dragNode) {
                 // if selected node in border is being docked into a different border then deselect border tabs
                 dragParent.setSelected(-1);
             } else if (dragParent instanceof TabGroupNode) {
-                // a tab leaving a group: repair the group's selection and delete the empty group
-                dragParent.getTabContainer().repairSelected();
+                // a tab leaving a group: shift the container's flat selection past
+                // the tab's old flat position, then delete the empty group
+                const container = dragParent.getTabContainer();
+                if (dragParent.isOpened()) {
+                    let flatStart = fromIndex;
+                    for (const child of container.getChildren()) {
+                        if (child === dragParent) break;
+                        flatStart += visibleTabCount(child);
+                    }
+                    adjustSelectedAfterFlatRemoval(container, flatStart, 1);
+                } else {
+                    container.repairSelected();
+                }
                 if (dragParent.getChildren().length === 0) {
-                    dragParent.getTabContainer().removeChild(dragParent);
+                    container.removeChild(dragParent);
                 }
             } else {
-                adjustSelectedIndex(dragParent, fromIndex);
+                adjustSelectedIndex(dragParent, dragNode, fromIndex);
             }
         }
 

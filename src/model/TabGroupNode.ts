@@ -11,6 +11,7 @@ import { Node } from "./Node";
 import { TabNode } from "./TabNode";
 import { TabSetNode } from "./TabSetNode";
 import { BorderNode } from "./BorderNode";
+import { adjustSelectedAfterFlatRemoval } from "./Utils";
 
 /** @internal the default group color, matching --color-tabgroup-default in the themes */
 const DEFAULT_TAB_GROUP_COLOR = "#9e9e9e";
@@ -259,12 +260,19 @@ export class TabGroupNode extends Node implements IDraggable, IDropTarget {
 
     /** @internal remove a child tab; auto-deletes the group when the last tab leaves */
     remove(tab: TabNode) {
-        this.removeChild(tab);
         const tabset = this.getTabContainer();
+        // capture the tab's flat position before removal: the container's selection
+        // must follow the selected tab, not stay on the numeric index
+        const flatIndex = tabset.getTabNodes().indexOf(tab);
+        this.removeChild(tab);
         if (this.getChildren().length === 0) {
             tabset.removeChild(this);
         }
-        tabset.repairSelected();
+        if (flatIndex !== -1) {
+            adjustSelectedAfterFlatRemoval(tabset, flatIndex, 1);
+        } else {
+            tabset.repairSelected();
+        }
         this.model.tidy();
     }
 

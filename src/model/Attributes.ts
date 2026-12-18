@@ -50,7 +50,7 @@ export class Attributes {
             if (fromValue === undefined && attr.alias) {
                 fromValue = jsonObj?.[attr.alias];
             }
-            if (fromValue === undefined || !Attributes.isValidValue(attr, fromValue)) {
+            if (fromValue === undefined || attr.fixed || !Attributes.isValidValue(attr, fromValue)) {
                 // a wrong-typed value from hand-edited or corrupt JSON (e.g. enableClose: "false",
                 // which is truthy, or weight: "abc", which turns layout math into NaN) falls back
                 // to the attribute default instead of poisoning the model
@@ -65,6 +65,17 @@ export class Attributes {
         for (const attr of this.attributes) {
             if (jsonObj != null && Object.prototype.hasOwnProperty.call(jsonObj, attr.name)) {
                 const fromValue = jsonObj[attr.name];
+                if (attr.fixed) {
+                    // fixed attributes (e.g. a node's type) are identity, not settings:
+                    // changing one would corrupt path computation and serialization
+                    continue;
+                }
+                if (attr.name === "id" && obj.id !== undefined && fromValue !== obj.id) {
+                    // a node's id is its identity: renaming it (or deleting it, which
+                    // regenerates a fresh one) would corrupt the model's id map,
+                    // including silently stealing another node's id
+                    continue;
+                }
                 if (fromValue === undefined) {
                     delete obj[attr.name];
                 } else if (Attributes.isValidValue(attr, fromValue)) {

@@ -400,6 +400,12 @@ export class Model {
                         }
                     }
                     node.updateAttrs(action.data.json);
+                    if (node instanceof TabSetNode || node instanceof BorderNode) {
+                        // an attribute update can write `selected` directly, bypassing
+                        // setSelected's normalization: re-normalize so an out-of-range
+                        // value cannot leave the tabset/border showing nothing
+                        node.repairSelected();
+                    }
                     if (node instanceof TabGroupNode && wasOpened !== node.isOpened()) {
                         // collapsing/expanding a group changes the set of visible tabs;
                         // keep the same tab selected when possible, otherwise move to the
@@ -480,11 +486,23 @@ export class Model {
                     const tabset = group.getTabContainer();
                     const index = tabset.getChildren().indexOf(group);
                     const children = [...group.getChildren()];
+                    // ungrouping changes the flat tab list (a closed group's tabs become
+                    // visible): keep the same tab selected instead of leaving the numeric
+                    // index pointing at a different tab
+                    const selectedNode = tabset.getSelectedNode();
                     tabset.removeChild(group);
                     for (let i = 0; i < children.length; i++) {
                         tabset.addChild(children[i], index + i);
                     }
-                    tabset.repairSelected();
+                    if (selectedNode !== undefined) {
+                        tabset.setSelected(tabset.getTabNodes().indexOf(selectedNode));
+                    } else if (tabset instanceof TabSetNode && children.length > 0) {
+                        // no selection before (e.g. only a closed group was visible):
+                        // select the first ungrouped tab so the content area is not blank
+                        tabset.setSelected(tabset.getTabNodes().indexOf(children[0] as TabNode));
+                    } else {
+                        tabset.repairSelected();
+                    }
                     if (tabset instanceof TabSetNode) {
                         this.setActiveTabset(tabset, tabset.getLayoutId());
                     }
@@ -521,7 +539,7 @@ export class Model {
 
             case Actions.RENAME_TAB: {
                 const node = this.idMap.get(action.data.node);
-                if (node instanceof TabNode) {
+                if (node instanceof TabNode && typeof action.data.text === "string") {
                     node.setName(action.data.text);
                 }
                 break;

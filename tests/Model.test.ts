@@ -1638,3 +1638,195 @@ describe("sortLayouts", () => {
         expect(types).toEqual(["window", "window", "tab", "float", "bogus"]);
     });
 });
+
+describe("selection follows the tab, not the index", () => {
+    const selectedId = () => (model.getFirstTabSet()?.getSelectedNode() as TabNode | undefined)?.getId();
+
+    it("deleting an unselected tab after the selected one keeps the selection (group present)", () => {
+        model = Model.fromJson({
+            global: {},
+            layout: {
+                type: "row",
+                children: [
+                    {
+                        type: "tabset",
+                        id: "ts0",
+                        selected: 2,
+                        children: [
+                            {
+                                type: "tabgroup",
+                                id: "g0",
+                                opened: true,
+                                children: [
+                                    { type: "tab", id: "g1", name: "G1" },
+                                    { type: "tab", id: "g2", name: "G2" },
+                                ],
+                            },
+                            { type: "tab", id: "a", name: "A" },
+                            { type: "tab", id: "b", name: "B" },
+                        ],
+                    },
+                ],
+            },
+        } as any);
+        expect(selectedId()).toBe("a");
+        model.doAction(Actions.deleteTab("b"));
+        expect(selectedId()).toBe("a");
+    });
+
+    it("deleting an unselected tab inside an open group keeps the selection", () => {
+        model = Model.fromJson({
+            global: {},
+            layout: {
+                type: "row",
+                children: [
+                    {
+                        type: "tabset",
+                        id: "ts0",
+                        selected: 2,
+                        children: [
+                            {
+                                type: "tabgroup",
+                                id: "g0",
+                                opened: true,
+                                children: [
+                                    { type: "tab", id: "g1", name: "G1" },
+                                    { type: "tab", id: "g2", name: "G2" },
+                                ],
+                            },
+                            { type: "tab", id: "a", name: "A" },
+                        ],
+                    },
+                ],
+            },
+        } as any);
+        model.doAction(Actions.deleteTab("g1"));
+        expect(selectedId()).toBe("a");
+    });
+
+    it("deleting the selected tab selects the tab that took its place", () => {
+        model = Model.fromJson({
+            global: {},
+            layout: {
+                type: "row",
+                children: [
+                    {
+                        type: "tabset",
+                        id: "ts0",
+                        selected: 1,
+                        children: [
+                            { type: "tab", id: "a", name: "A" },
+                            { type: "tab", id: "b", name: "B" },
+                            { type: "tab", id: "c", name: "C" },
+                        ],
+                    },
+                ],
+            },
+        } as any);
+        model.doAction(Actions.deleteTab("b"));
+        expect(selectedId()).toBe("c");
+    });
+
+    it("deleting a border tab before the selected one keeps the border selection", () => {
+        model = Model.fromJson({
+            global: {},
+            borders: [
+                {
+                    type: "border",
+                    location: "left",
+                    selected: 1,
+                    children: [
+                        { type: "tab", id: "ba", name: "A" },
+                        { type: "tab", id: "bb", name: "B" },
+                        { type: "tab", id: "bc", name: "C" },
+                    ],
+                },
+            ],
+            layout: { type: "row", children: [{ type: "tabset", children: [{ type: "tab", name: "Main" }] }] },
+        } as any);
+        model.doAction(Actions.deleteTab("ba"));
+        const border = model.getBorderSet().getBorders()[0];
+        expect(border.getSelectedNode()?.getId()).toBe("bb");
+    });
+
+    it("ungrouping a closed group keeps the previously selected tab selected", () => {
+        model = Model.fromJson({
+            global: {},
+            layout: {
+                type: "row",
+                children: [
+                    {
+                        type: "tabset",
+                        id: "ts0",
+                        selected: 1,
+                        children: [
+                            { type: "tab", id: "a", name: "A" },
+                            {
+                                type: "tabgroup",
+                                id: "g0",
+                                opened: false,
+                                children: [
+                                    { type: "tab", id: "g1", name: "G1" },
+                                    { type: "tab", id: "g2", name: "G2" },
+                                ],
+                            },
+                            { type: "tab", id: "b", name: "B" },
+                        ],
+                    },
+                ],
+            },
+        } as any);
+        expect(selectedId()).toBe("b");
+        model.doAction(Actions.ungroup("g0"));
+        expect(selectedId()).toBe("b");
+    });
+});
+
+describe("updateNodeAttributes integrity", () => {
+    beforeEach(() => {
+        model = Model.fromJson({
+            global: {},
+            layout: {
+                type: "row",
+                children: [
+                    {
+                        type: "tabset",
+                        id: "ts0",
+                        children: [
+                            { type: "tab", id: "t0", name: "One" },
+                            { type: "tab", id: "t1", name: "Two" },
+                        ],
+                    },
+                ],
+            },
+        } as any);
+    });
+
+    it("an out-of-range selected update is normalized instead of blanking the tabset", () => {
+        model.doAction(Actions.updateNodeAttributes("ts0", { selected: 999 } as any));
+        const tabset = model.getNodeById("ts0") as TabSetNode;
+        expect(tabset.getSelectedNode()).toBeDefined();
+        expect(tabset.getSelected()).toBe(1);
+    });
+
+    it("the fixed type attribute cannot be changed", () => {
+        model.doAction(Actions.updateNodeAttributes("t0", { type: "row" } as any));
+        expect(model.getNodeById("t0")!.getType()).toBe("tab");
+    });
+
+    it("a node id cannot be renamed to another node's id", () => {
+        model.doAction(Actions.updateNodeAttributes("t1", { id: "t0" } as any));
+        expect((model.getNodeById("t0") as TabNode).getName()).toBe("One");
+        expect((model.getNodeById("t1") as TabNode).getName()).toBe("Two");
+    });
+
+    it("a non-positive weight update falls back to the default weight", () => {
+        model.doAction(Actions.updateNodeAttributes("ts0", { weight: -5 } as any));
+        expect((model.getNodeById("ts0") as TabSetNode).getWeight()).toBe(100);
+    });
+
+    it("renameTab with non-string text keeps the old name", () => {
+        model.doAction(Actions.renameTab("t0", undefined as any));
+        expect((model.getNodeById("t0") as TabNode).getName()).toBe("One");
+    });
+});

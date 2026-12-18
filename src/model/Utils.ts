@@ -2,6 +2,7 @@ import { TabSetNode } from "./TabSetNode";
 import { BorderNode } from "./BorderNode";
 import { RowNode } from "./RowNode";
 import { TabGroupNode } from "./TabGroupNode";
+import type { Node } from "./Node";
 
 /**
  * Normalize a flat selected-tab index: it must be an integer in [-1, tabCount - 1]
@@ -38,32 +39,56 @@ export function adjustSelectedIndexAfterInsert(parent: TabSetNode | BorderNode |
     }
 }
 
+/** number of flat (visible) tabs a tabset/border child contributes @internal */
+export function visibleTabCount(child: Node): number {
+    if (child instanceof TabGroupNode) {
+        return child.isOpened() ? child.getChildren().length : 0;
+    }
+    return child.getType() === "tab" ? 1 : 0;
+}
+
+/**
+ * Adjust a tabset/border selection after `removedFlatCount` visible tabs starting
+ * at flat index `removedFlatStart` were removed: the selection follows the tab,
+ * not the numeric index, so deleting an unselected tab never changes which tab
+ * is selected. If the selected tab itself was removed, the tab that took its
+ * place (or the new last tab) becomes selected.
+ * @internal
+ */
+export function adjustSelectedAfterFlatRemoval(container: TabSetNode | BorderNode, removedFlatStart: number, removedFlatCount: number) {
+    const selected = container.getSelected();
+    if (selected === -1 || removedFlatCount <= 0 || removedFlatStart < 0) {
+        container.repairSelected();
+        return;
+    }
+    if (selected >= removedFlatStart + removedFlatCount) {
+        container.setSelected(selected - removedFlatCount);
+    } else if (selected >= removedFlatStart) {
+        const tabs = container.getTabNodes();
+        container.setSelected(tabs.length === 0 ? -1 : Math.min(removedFlatStart, tabs.length - 1));
+    } else {
+        container.repairSelected();
+    }
+}
+
 /** @internal */
-export function adjustSelectedIndex(parent: TabSetNode | BorderNode | RowNode | TabGroupNode, removedIndex: number) {
-    // for the tabset/border being removed from set the selected index
+export function adjustSelectedIndex(parent: TabSetNode | BorderNode | RowNode | TabGroupNode, removedNode: Node, removedChildIndex: number) {
     if (parent instanceof TabGroupNode) {
         // a tab leaving a group: repair the containing tabset's flat selection
         parent.getTabContainer().repairSelected();
         return;
     }
     if (parent instanceof TabSetNode || parent instanceof BorderNode) {
-        const selectedIndex = parent.getSelected();
-        if (selectedIndex !== -1) {
-            if (removedIndex === selectedIndex && parent.getChildren().length > 0) {
-                if (removedIndex >= parent.getChildren().length) {
-                    // removed last tab; select new last tab
-                    parent.setSelected(parent.getChildren().length - 1);
-                } else {
-                    // leave selected index as is, selecting next tab after this one
-                }
-            } else if (removedIndex < selectedIndex) {
-                parent.setSelected(selectedIndex - 1);
-            } else if (removedIndex > selectedIndex) {
-                // leave selected index as is
-            } else {
-                parent.setSelected(-1);
-            }
+        // `selected` is a flat visible-tab index, but removedChildIndex indexes
+        // parent.children (tabs and groups): convert to the flat range the removed
+        // child occupied. Children before removedChildIndex are unchanged by the
+        // removal, so their visible counts give the flat start.
+        let flatStart = 0;
+        const children = parent.getChildren();
+        for (let i = 0; i < removedChildIndex && i < children.length; i++) {
+            flatStart += visibleTabCount(children[i]);
         }
+        adjustSelectedAfterFlatRemoval(parent, flatStart, visibleTabCount(removedNode));
     }
 }
 

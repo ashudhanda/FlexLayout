@@ -16,7 +16,7 @@ import { Node } from "./Node";
 import { RowNode } from "./RowNode";
 import { findStripDrop } from "./StripDrop";
 import { TabNode } from "./TabNode";
-import { adjustSelectedIndex, normalizeSelectedIndex } from "./Utils";
+import { adjustSelectedAfterFlatRemoval, adjustSelectedIndex, normalizeSelectedIndex, visibleTabCount } from "./Utils";
 
 export class TabSetNode extends Node implements IDraggable, IDropTarget {
     static readonly TYPE = "tabset";
@@ -68,6 +68,7 @@ export class TabSetNode extends Node implements IDraggable, IDropTarget {
         this.calculatedMaxWidth = 0;
 
         TabSetNode.attributeDefinitions.fromJson(json, this.attributes);
+        this.normalizeWeight();
         model.addNode(this);
     }
 
@@ -438,7 +439,7 @@ export class TabSetNode extends Node implements IDraggable, IDropTarget {
         const removedIndex = this.removeChild(node);
         this.model.tidy();
 
-        adjustSelectedIndex(this, removedIndex);
+        adjustSelectedIndex(this, node, removedIndex);
     }
 
     /** @internal */
@@ -456,19 +457,31 @@ export class TabSetNode extends Node implements IDraggable, IDropTarget {
         if (dragParent !== undefined) {
             fromIndex = dragParent.removeChild(dragNode);
             if (dragNode instanceof TabGroupNode) {
-                // a whole group left its container: repair the container's flat selection
-                (dragParent as TabSetNode | BorderNode).repairSelected();
-            } else if (dragParent instanceof BorderNode && dragParent.getSelected() === fromIndex) {
+                // a whole group left its container: shift the container's flat
+                // selection past the group's old flat range
+                adjustSelectedIndex(dragParent, dragNode, fromIndex);
+            } else if (dragParent instanceof BorderNode && dragParent.getSelectedNode() === dragNode) {
                 // if selected node in border is being docked into tabset then deselect border tabs
                 dragParent.setSelected(-1);
             } else if (dragParent instanceof TabGroupNode) {
-                // a tab leaving a group: repair the group's selection and delete the empty group
-                dragParent.getTabContainer().repairSelected();
+                // a tab leaving a group: shift the container's flat selection past
+                // the tab's old flat position, then delete the empty group
+                const container = dragParent.getTabContainer();
+                if (dragParent.isOpened()) {
+                    let flatStart = fromIndex;
+                    for (const child of container.getChildren()) {
+                        if (child === dragParent) break;
+                        flatStart += visibleTabCount(child);
+                    }
+                    adjustSelectedAfterFlatRemoval(container, flatStart, 1);
+                } else {
+                    container.repairSelected();
+                }
                 if (dragParent.getChildren().length === 0) {
-                    dragParent.getTabContainer().removeChild(dragParent);
+                    container.removeChild(dragParent);
                 }
             } else {
-                adjustSelectedIndex(dragParent, fromIndex);
+                adjustSelectedIndex(dragParent, dragNode, fromIndex);
             }
         }
 
@@ -617,6 +630,14 @@ export class TabSetNode extends Node implements IDraggable, IDropTarget {
     /** @internal */
     updateAttrs(json: ITabSetAttributes) {
         TabSetNode.attributeDefinitions.update(json, this.attributes);
+        this.normalizeWeight();
+    }
+
+    /** a non-positive weight would break the proportional split math (and serialize as null for NaN) */
+    private normalizeWeight() {
+        if (!(this.attributes.weight > 0)) {
+            this.attributes.weight = 100;
+        }
     }
 
     /** @internal */

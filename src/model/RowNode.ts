@@ -60,6 +60,7 @@ export class RowNode extends Node implements IDropTarget {
         this.maxHeight = DefaultMax;
         this.maxWidth = DefaultMax;
         RowNode.attributeDefinitions.fromJson(json, this.attributes);
+        this.normalizeWeight();
         model.addNode(this);
     }
 
@@ -557,6 +558,14 @@ export class RowNode extends Node implements IDropTarget {
     /** @internal */
     updateAttrs(json: IRowAttributes) {
         RowNode.attributeDefinitions.update(json, this.attributes);
+        this.normalizeWeight();
+    }
+
+    /** a non-positive weight would break the proportional split math (and serialize as null for NaN) */
+    private normalizeWeight() {
+        if (!(this.attributes.weight > 0)) {
+            this.attributes.weight = 100;
+        }
     }
 
     /** @internal */
