@@ -37,9 +37,7 @@ export class ModelLayout {
         this.attributes = {};
         ModelLayout.attributeDefinitions.fromJson(json ?? {}, this.attributes);
         this._layoutId = layoutId;
-        // only the three known layout types are meaningful; anything else (a bad
-        // action payload or corrupt JSON) would render as neither window, float nor tab
-        this._type = type === "float" || type === "tab" ? type : "window";
+        this._type = type;
         this._rect = rect;
         this._toExportRectFunction = (r, _type) => r;
         if (layoutId === Model.MAIN_LAYOUT_ID) {

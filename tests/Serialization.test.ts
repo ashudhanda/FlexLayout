@@ -142,9 +142,10 @@ describe("sublayout json hardening", () => {
         expect(model.getLayouts().get("pop1")!.getRect().toJson()).toEqual({ x: 5, y: 6, width: 300, height: 200 });
     });
 
-    it("normalizes an unknown sublayout type to window", () => {
+    it("preserves an unknown sublayout type so newer saved layouts round-trip", () => {
         const model = withSubLayout({ type: "banana", layout: subLayoutJson });
-        expect(model.getLayouts().get("pop1")!.getType()).toBe("window");
+        expect(model.getLayouts().get("pop1")!.getType()).toBe("banana");
+        expect(model.toJson().subLayouts!["pop1"].type).toBe("banana");
     });
 
     it("round-trips a repaired rect without nulls", () => {
