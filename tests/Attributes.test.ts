@@ -74,3 +74,45 @@ describe("Attribute.setValues", () => {
         ]);
     });
 });
+
+describe("Attributes value validation", () => {
+    const modelWith = (tabset: any, tab: any = {}) =>
+        Model.fromJson({
+            global: {},
+            layout: { type: "row", children: [{ type: "tabset", id: "ts1", ...tabset, children: [{ type: "tab", id: "t1", name: "One", ...tab }] }] },
+        } as any);
+
+    it("falls back to the default for a wrong-typed boolean from json", () => {
+        const model = modelWith({}, { enableClose: "false" });
+        const tab = model.getNodeById("t1") as TabNode;
+        // the string "false" is truthy: it must not reach the model as a boolean attribute
+        expect(typeof tab.isEnableClose()).toBe("boolean");
+        expect(tab.isEnableClose()).toBe(true);
+    });
+
+    it("falls back to the default for a non-numeric weight from json", () => {
+        const model = modelWith({ weight: "abc" });
+        const tabset = model.getNodeById("ts1") as TabSetNode;
+        expect(Number.isFinite(tabset.getWeight())).toBe(true);
+    });
+
+    it("rejects an enum value outside the declared values", () => {
+        const model = modelWith({ tabLocation: "diagonal" });
+        const tabset = model.getNodeById("ts1") as TabSetNode;
+        // rejected: falls back to the inherited global default instead of the bad value
+        expect(tabset.getAttr("tabLocation")).toBe("top");
+    });
+
+    it("ignores a wrong-typed update, keeping the current value", () => {
+        const model = modelWith({}, { enableClose: false });
+        const tab = model.getNodeById("t1") as TabNode;
+        tab.updateAttrs({ enableClose: "yes" } as any);
+        expect(tab.isEnableClose()).toBe(false);
+    });
+
+    it("still accepts correctly typed values", () => {
+        const model = modelWith({ weight: 42 }, { enableClose: false });
+        expect((model.getNodeById("ts1") as TabSetNode).getWeight()).toBe(42);
+        expect((model.getNodeById("t1") as TabNode).isEnableClose()).toBe(false);
+    });
+});

@@ -46,11 +46,14 @@ export class Attributes {
 
     fromJson(jsonObj: any, obj: any) {
         for (const attr of this.attributes) {
-            let fromValue = jsonObj[attr.name];
+            let fromValue = jsonObj?.[attr.name];
             if (fromValue === undefined && attr.alias) {
-                fromValue = jsonObj[attr.alias];
+                fromValue = jsonObj?.[attr.alias];
             }
-            if (fromValue === undefined) {
+            if (fromValue === undefined || !Attributes.isValidValue(attr, fromValue)) {
+                // a wrong-typed value from hand-edited or corrupt JSON (e.g. enableClose: "false",
+                // which is truthy, or weight: "abc", which turns layout math into NaN) falls back
+                // to the attribute default instead of poisoning the model
                 obj[attr.name] = attr.defaultValue;
             } else {
                 obj[attr.name] = fromValue;
@@ -60,14 +63,33 @@ export class Attributes {
 
     update(jsonObj: any, obj: any) {
         for (const attr of this.attributes) {
-            if (Object.prototype.hasOwnProperty.call(jsonObj, attr.name)) {
+            if (jsonObj != null && Object.prototype.hasOwnProperty.call(jsonObj, attr.name)) {
                 const fromValue = jsonObj[attr.name];
                 if (fromValue === undefined) {
                     delete obj[attr.name];
-                } else {
+                } else if (Attributes.isValidValue(attr, fromValue)) {
                     obj[attr.name] = fromValue;
                 }
+                // a wrong-typed update value is ignored, keeping the current value
             }
+        }
+    }
+
+    /** whether `value` matches the attribute's declared type (or one of its declared values) */
+    private static isValidValue(attr: Attribute, value: any): boolean {
+        const values = attr.getValues();
+        if (values !== undefined) {
+            return values.some((v) => v.value === value);
+        }
+        switch (attr.getEffectiveType()) {
+            case Attribute.NUMBER:
+                return typeof value === "number" && Number.isFinite(value);
+            case Attribute.BOOLEAN:
+                return typeof value === "boolean";
+            case Attribute.STRING:
+                return typeof value === "string";
+            default:
+                return true;
         }
     }
 
