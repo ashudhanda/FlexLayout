@@ -523,8 +523,12 @@ export class Model {
 
             case Actions.SET_TAB_PINNED: {
                 const node = this.idMap.get(action.data.node);
-                if (node instanceof TabNode && (node.getParent() instanceof TabSetNode || node.getParent() instanceof TabGroupNode)) {
-                    const tabset = node.getTabContainer() as TabSetNode;
+                // pinning only applies to tabs in tabsets: a tab in a border (directly or
+                // inside a border group) is ignored - treating its BorderNode container as
+                // a TabSetNode crashed on getPinnedRunLength after the tab had already been
+                // removed from its group, losing the tab
+                const tabset = node instanceof TabNode ? node.getTabContainer() : undefined;
+                if (node instanceof TabNode && tabset instanceof TabSetNode) {
                     const pinned = action.data.pinned === true;
                     // a tab with enablePin disabled cannot be pinned via the action (unpinning is always allowed)
                     if (pinned && !node.isEnablePin()) {

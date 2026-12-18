@@ -189,3 +189,47 @@ describe("serialization", () => {
         expect((model2.getNodeById("t2") as TabNode).isPinned()).equal(false);
     });
 });
+
+describe("pinned tabs and borders", () => {
+    const borderGroupJson: IJsonModel = {
+        global: {},
+        borders: [
+            {
+                type: "border",
+                location: "left",
+                children: [{ type: "tabgroup", id: "bg1", children: [{ type: "tab", id: "bt1", name: "GroupedBorderTab" }] }],
+            },
+        ],
+        layout: { type: "row", children: [{ type: "tabset", id: "ts0", children: [{ type: "tab", id: "t0", name: "Main" }] }] },
+    };
+
+    it("setTabPinned on a grouped border tab is a no-op, not a crash that loses the tab", () => {
+        model = Model.fromJson(borderGroupJson);
+        expect(() => model.doAction(Actions.setTabPinned("bt1", true))).not.toThrow();
+        const tab = model.getNodeById("bt1") as TabNode;
+        expect(tab).toBeDefined();
+        expect(tab.isPinned()).equal(false);
+        expect(tab.getParent()?.getId()).equal("bg1");
+    });
+
+    it("a pinned tab moved into a border is unpinned on entry", () => {
+        model.doAction(Actions.moveNode("t0", "border_top", DockLocation.CENTER, -1));
+        const tab = model.getNodeById("t0") as TabNode;
+        expect(tab.isPinned()).equal(false);
+        expect(tab.isCloseable()).equal(true);
+    });
+
+    it("a pinned tab added to a border is unpinned on entry", () => {
+        model.doAction(Actions.addTab({ type: "tab", id: "bt9", name: "New", pinned: true }, "border_top", DockLocation.CENTER, -1));
+        expect((model.getNodeById("bt9") as TabNode).isPinned()).equal(false);
+    });
+
+    it("pinned flags loaded from border json are cleared", () => {
+        model = Model.fromJson({
+            global: {},
+            borders: [{ type: "border", location: "left", children: [{ type: "tab", id: "bt1", name: "B", pinned: true }] }],
+            layout: { type: "row", children: [{ type: "tabset", children: [{ type: "tab", name: "Main" }] }] },
+        } as IJsonModel);
+        expect((model.getNodeById("bt1") as TabNode).isPinned()).equal(false);
+    });
+});

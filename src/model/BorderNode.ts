@@ -34,6 +34,13 @@ export class BorderNode extends Node implements IDropTarget {
                 child.setParent(border);
                 return child;
             });
+            // pinning only applies to tabs in tabsets: clear any pinned flag loaded
+            // from json so border tabs are not stuck pinned (and uncloseable)
+            border.forEachNode((node) => {
+                if (node instanceof TabNode) {
+                    node.setPinned(false);
+                }
+            }, 0);
         }
 
         // normalize the loaded selected index (fractional, negative or out-of-range
@@ -349,6 +356,17 @@ export class BorderNode extends Node implements IDropTarget {
         }
 
         this.addChild(dragNode, insertPos);
+
+        // pinning only applies to tabs in tabsets: a pinned tab docked into a border
+        // would be stuck pinned forever (setTabPinned ignores border tabs and a pinned
+        // tab is not closeable), so unpin on entry
+        if (dragNode instanceof TabNode) {
+            dragNode.setPinned(false);
+        } else {
+            for (const tab of dragNode.getChildren() as TabNode[]) {
+                tab.setPinned(false);
+            }
+        }
 
         if (dragNode instanceof TabGroupNode) {
             if (selectedTab !== undefined) {
