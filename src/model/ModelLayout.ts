@@ -37,7 +37,9 @@ export class ModelLayout {
         this.attributes = {};
         ModelLayout.attributeDefinitions.fromJson(json ?? {}, this.attributes);
         this._layoutId = layoutId;
-        this._type = type;
+        // only the three known layout types are meaningful; anything else (a bad
+        // action payload or corrupt JSON) would render as neither window, float nor tab
+        this._type = type === "float" || type === "tab" ? type : "window";
         this._rect = rect;
         this._toExportRectFunction = (r, _type) => r;
         if (layoutId === Model.MAIN_LAYOUT_ID) {
@@ -200,7 +202,7 @@ export class ModelLayout {
     /** @internal */
     static fromJson(layoutJson: IJsonSubLayout, model: Model, layoutId: string): ModelLayout {
         const count = model.getLayouts().size;
-        const rect = layoutJson.rect ? Rect.fromJson(layoutJson.rect) : new Rect(50 + 50 * count, 50 + 50 * count, 600, 400);
+        const rect = ModelLayout.validRect(layoutJson.rect) ?? new Rect(50 + 50 * count, 50 + 50 * count, 600, 400);
         // round to whole pixels; drift across save/restore cycles is prevented by the popout window
         // converging on its saved metrics after opening (see PopoutWindow)
         rect.snap(1);
@@ -210,5 +212,20 @@ export class ModelLayout {
         layout.setRootRow(RowNode.fromJson(layoutJson.layout, model, layout));
 
         return layout;
+    }
+
+    /** a rect from json with finite position and positive size, or undefined if the json rect is unusable */
+    private static validRect(json: IJsonSubLayout["rect"]): Rect | undefined {
+        if (json == null) {
+            return undefined;
+        }
+        const { x, y, width, height } = json;
+        // a missing/non-finite component (hand-edited or corrupt saved JSON) would
+        // produce a NaN rect: the popout/float opens nowhere and the NaN round-trips
+        // through toJson as null, so the layout stays broken across save/restore
+        if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+            return undefined;
+        }
+        return new Rect(x, y, width, height);
     }
 }

@@ -118,3 +118,39 @@ describe("subLayouts serialization", () => {
         expect((round.getNodeById("tHost") as TabNode).getSubLayoutId()).equal("L1");
     });
 });
+
+describe("sublayout json hardening", () => {
+    const withSubLayout = (sub: any) =>
+        Model.fromJson({
+            global: {},
+            layout: { type: "row", children: [{ type: "tabset", children: [{ type: "tab", name: "Main" }] }] },
+            subLayouts: { pop1: sub },
+        } as any);
+
+    const subLayoutJson = { type: "row", children: [{ type: "tabset", children: [{ type: "tab", name: "P" }] }] };
+
+    it("replaces a rect with missing components instead of producing NaN", () => {
+        const model = withSubLayout({ type: "float", rect: { x: 10 }, layout: subLayoutJson });
+        const rect = model.getLayouts().get("pop1")!.getRect();
+        expect(Number.isFinite(rect.x) && Number.isFinite(rect.y) && Number.isFinite(rect.width) && Number.isFinite(rect.height)).toBe(true);
+        expect(rect.width).toBeGreaterThan(0);
+        expect(rect.height).toBeGreaterThan(0);
+    });
+
+    it("keeps a valid rect", () => {
+        const model = withSubLayout({ type: "float", rect: { x: 5, y: 6, width: 300, height: 200 }, layout: subLayoutJson });
+        expect(model.getLayouts().get("pop1")!.getRect().toJson()).toEqual({ x: 5, y: 6, width: 300, height: 200 });
+    });
+
+    it("normalizes an unknown sublayout type to window", () => {
+        const model = withSubLayout({ type: "banana", layout: subLayoutJson });
+        expect(model.getLayouts().get("pop1")!.getType()).toBe("window");
+    });
+
+    it("round-trips a repaired rect without nulls", () => {
+        const model = withSubLayout({ type: "float", rect: { x: 10, y: null, width: "wide", height: 200 }, layout: subLayoutJson });
+        const json = model.toJson();
+        expect(json.subLayouts!["pop1"].rect).toEqual(expect.objectContaining({ width: expect.any(Number), height: expect.any(Number) }));
+        expect(() => Model.fromJson(json)).not.toThrow();
+    });
+});
