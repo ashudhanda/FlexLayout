@@ -179,3 +179,89 @@ describe("useUndo", () => {
         expect(result.current.model!.getNodeById("t1")).toBeUndefined();
     });
 });
+
+describe("useUndo no-op and cancelled-gesture handling", () => {
+    it("a no-op action creates no undo step and preserves redo", () => {
+        const { result } = renderHook(() => useUndo(Model.fromJson(json)));
+
+        act(() => {
+            result.current.model!.doAction(Actions.deleteTab("t1"));
+        });
+        expect(result.current.undoCount).toBe(1);
+        act(() => {
+            result.current.undo();
+        });
+        expect(result.current.redoCount).toBe(1);
+
+        // deleting an unknown tab changes nothing
+        act(() => {
+            result.current.model!.doAction(Actions.deleteTab("nope"));
+        });
+        expect(result.current.undoCount).toBe(0);
+        expect(result.current.redoCount).toBe(1);
+
+        // renaming a tab to its current name changes nothing
+        act(() => {
+            result.current.model!.doAction(Actions.renameTab("t1", "Tab One"));
+        });
+        expect(result.current.undoCount).toBe(0);
+        expect(result.current.redoCount).toBe(1);
+    });
+
+    it("selecting the already-selected tab twice creates at most one step", () => {
+        const { result } = renderHook(() => useUndo(Model.fromJson(json)));
+
+        act(() => {
+            result.current.model!.doAction(Actions.selectTab("t1"));
+        });
+        const afterFirst = result.current.undoCount;
+        act(() => {
+            result.current.model!.doAction(Actions.selectTab("t1"));
+        });
+        expect(result.current.undoCount).toBe(afterFirst);
+    });
+
+    it("a gesture cancelled without a final action becomes its own undo step", () => {
+        const { result } = renderHook(() => useUndo(Model.fromJson(json)));
+        const rowId = (result.current.model!.toJson().layout as any).id ?? result.current.model!.getRootRow()!.getId();
+
+        // realtime drag: adjusting actions only, then the gesture is cancelled
+        // (no final non-adjusting action), followed by an unrelated rename
+        act(() => {
+            result.current.model!.doAction(Actions.adjustWeights(rowId, [150, 50]).setAdjusting(true));
+        });
+        act(() => {
+            result.current.model!.doAction(Actions.renameTab("t1", "Renamed"));
+        });
+        // one step for the drag, one for the rename
+        expect(result.current.undoCount).toBe(2);
+
+        act(() => {
+            result.current.undo();
+        });
+        // only the rename is reverted; the drag weights remain
+        expect((result.current.model!.getNodeById("t1") as any).getName()).toBe("Tab One");
+        expect((result.current.model!.getNodeById("ts1") as any).getWeight()).toBe(150);
+
+        act(() => {
+            result.current.undo();
+        });
+        expect((result.current.model!.getNodeById("ts1") as any).getWeight()).toBe(100);
+    });
+
+    it("a completed gesture still collapses into a single undo step", () => {
+        const { result } = renderHook(() => useUndo(Model.fromJson(json)));
+        const rowId = result.current.model!.getRootRow()!.getId();
+
+        act(() => {
+            result.current.model!.doAction(Actions.adjustWeights(rowId, [120, 80]).setAdjusting(true));
+            result.current.model!.doAction(Actions.adjustWeights(rowId, [150, 50]).setAdjusting(true));
+            result.current.model!.doAction(Actions.adjustWeights(rowId, [150, 50]));
+        });
+        expect(result.current.undoCount).toBe(1);
+        act(() => {
+            result.current.undo();
+        });
+        expect((result.current.model!.getNodeById("ts1") as any).getWeight()).toBe(100);
+    });
+});

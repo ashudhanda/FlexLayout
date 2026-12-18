@@ -85,30 +85,65 @@ export function useUndo(initialModel?: Model | null | (() => Model | null), opti
     // the pre-drag state for a gesture in progress; only the first adjusting action records it so
     // the whole gesture collapses into a single undo step
     const modelBeforeAdjusting = React.useRef<string | null>(null);
+    const adjustingType = React.useRef<string | null>(null);
+    // the pre-action snapshot of the action currently being applied; kept as an undo
+    // step by onAfterAction only if the action changed the model
+    const pendingBefore = React.useRef<string | null>(null);
 
-    // record an undo snapshot before each mutation
+    // record an undo snapshot before each mutation, but only keep it if the action
+    // actually changed the model: a no-op action (selecting the already-selected tab,
+    // an adjustWeights at a splitter bound) must not create a phantom undo step or
+    // clear the redo history
     React.useEffect(() => {
         if (!model) {
             return;
         }
         modelRef.current = model;
+        const pushUndo = (snapshot: string) => {
+            undoBuffer.current.push(snapshot);
+            if (undoBuffer.current.length > maxBufferSize) {
+                undoBuffer.current.shift();
+            }
+            redoBuffer.current = [];
+            setUndoCount(undoBuffer.current.length);
+            setRedoCount(0);
+        };
         const changeListener = {
             onBeforeAction: (action: Action) => {
                 if (action.isAdjusting()) {
                     if (modelBeforeAdjusting.current === null) {
                         modelBeforeAdjusting.current = JSON.stringify(modelRef.current!.toJson());
+                        adjustingType.current = action.type;
                     }
-                } else {
-                    if (!ignoreActionTypes.includes(action.type)) {
-                        undoBuffer.current.push(modelBeforeAdjusting.current ?? JSON.stringify(modelRef.current!.toJson()));
-                        if (undoBuffer.current.length > maxBufferSize) {
-                            undoBuffer.current.shift();
-                        }
-                        redoBuffer.current = [];
-                        setUndoCount(undoBuffer.current.length);
-                        setRedoCount(0);
+                    pendingBefore.current = null;
+                    return;
+                }
+                const currentJson = JSON.stringify(modelRef.current!.toJson());
+                if (modelBeforeAdjusting.current !== null && action.type !== adjustingType.current) {
+                    // the previous gesture ended without a final action (e.g. a splitter
+                    // drag cancelled by pointercancel): record the gesture as its own
+                    // undo step instead of folding it into this unrelated action's step
+                    if (currentJson !== modelBeforeAdjusting.current) {
+                        pushUndo(modelBeforeAdjusting.current);
                     }
                     modelBeforeAdjusting.current = null;
+                    adjustingType.current = null;
+                }
+                pendingBefore.current = modelBeforeAdjusting.current ?? currentJson;
+            },
+            onAfterAction: (action: Action) => {
+                if (action.isAdjusting()) {
+                    return;
+                }
+                const before = pendingBefore.current;
+                pendingBefore.current = null;
+                modelBeforeAdjusting.current = null;
+                adjustingType.current = null;
+                if (before === null || ignoreActionTypes.includes(action.type)) {
+                    return;
+                }
+                if (JSON.stringify(modelRef.current!.toJson()) !== before) {
+                    pushUndo(before);
                 }
             },
         };
@@ -121,10 +156,14 @@ export function useUndo(initialModel?: Model | null | (() => Model | null), opti
     const setModel = React.useCallback((m: Model, resetHistory = true) => {
         modelRef.current = m;
         setModelState(m);
+        // gesture state belongs to the previous model instance: a pre-drag snapshot
+        // captured from it must never become an undo step of the new model
+        modelBeforeAdjusting.current = null;
+        adjustingType.current = null;
+        pendingBefore.current = null;
         if (resetHistory) {
             undoBuffer.current = [];
             redoBuffer.current = [];
-            modelBeforeAdjusting.current = null;
             setUndoCount(0);
             setRedoCount(0);
         }
@@ -148,6 +187,8 @@ export function useUndo(initialModel?: Model | null | (() => Model | null), opti
         // pre-gesture snapshot from the old model: drop it, so the next action's
         // undo step is the current (post-undo) state instead of that stale snapshot
         modelBeforeAdjusting.current = null;
+        adjustingType.current = null;
+        pendingBefore.current = null;
         modelRef.current = next;
         setUndoCount(undoBuffer.current.length);
         setRedoCount(redoBuffer.current.length);
@@ -166,6 +207,8 @@ export function useUndo(initialModel?: Model | null | (() => Model | null), opti
         undoBuffer.current = [];
         redoBuffer.current = [];
         modelBeforeAdjusting.current = null;
+        adjustingType.current = null;
+        pendingBefore.current = null;
         setUndoCount(0);
         setRedoCount(0);
     }, []);
