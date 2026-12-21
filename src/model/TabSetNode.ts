@@ -25,10 +25,17 @@ export class TabSetNode extends Node implements IDraggable, IDropTarget {
     static fromJson(json: IJsonTabSetNode, model: Model, layout: ModelLayout) {
         const newLayoutNode = new TabSetNode(model, json);
 
-        if (json.children != null) {
+        if (Array.isArray(json.children)) {
             for (const jsonChild of json.children) {
+                if (jsonChild == null || typeof jsonChild !== "object") {
+                    continue;
+                }
                 if (jsonChild.type === TabGroupNode.TYPE) {
-                    const child = TabGroupNode.fromJson(jsonChild as IJsonTabGroupNode, model);
+                    const groupJson = jsonChild as IJsonTabGroupNode;
+                    // a group's children list gets the same tolerance: a non-array
+                    // list or non-object entries load as an empty group (pruned by tidy)
+                    const groupChildren = Array.isArray(groupJson.children) ? groupJson.children.filter((c) => c != null && typeof c === "object") : undefined;
+                    const child = TabGroupNode.fromJson({ ...groupJson, children: groupChildren }, model);
                     newLayoutNode.addChild(child);
                 } else {
                     const child = TabNode.fromJson(jsonChild, model);
@@ -171,10 +178,10 @@ export class TabSetNode extends Node implements IDraggable, IDropTarget {
         return this.calculatedMaxHeight;
     }
 
-    isCloseable() {
+    isCloseable(visitedLayouts?: Set<string>) {
         let closeable = this.isEnableClose();
         if (closeable) {
-            closeable = super.isCloseable();
+            closeable = super.isCloseable(visitedLayouts);
         }
 
         return closeable;
@@ -493,6 +500,9 @@ export class TabSetNode extends Node implements IDraggable, IDropTarget {
         // simple_bundled dock to existing tabset
         if (dockLocation === DockLocation.CENTER) {
             let insertPos = index;
+            if (!Number.isFinite(insertPos)) {
+                insertPos = -1; // a NaN/infinite drop index appends, like -1
+            }
             if (insertPos === -1) {
                 insertPos = this.children.length;
             }
