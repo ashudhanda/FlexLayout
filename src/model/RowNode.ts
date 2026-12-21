@@ -20,10 +20,16 @@ export class RowNode extends Node implements IDropTarget {
 
     /** @internal */
     static fromJson(json: IJsonRowNode, model: Model, layout: ModelLayout) {
+        // a missing layout field (corrupt saved json, a sublayout with no layout)
+        // loads as an empty row; tidy then gives it a tabset or drops the sublayout
+        json = json ?? { type: "row" };
         const newLayoutNode = new RowNode(model, json);
 
-        if (json.children != null) {
+        if (Array.isArray(json.children)) {
             for (const jsonChild of json.children) {
+                if (jsonChild == null || typeof jsonChild !== "object") {
+                    continue;
+                }
                 if (jsonChild.type === TabSetNode.TYPE) {
                     const child = TabSetNode.fromJson(jsonChild as IJsonTabSetNode, model, layout);
                     newLayoutNode.addChild(child);
