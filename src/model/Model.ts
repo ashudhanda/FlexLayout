@@ -188,9 +188,21 @@ export class Model {
                         const rootRowMerge =
                             fromNode instanceof RowNode && fromNode.getParent() === undefined && toNode instanceof TabSetNode && action.data.location === DockLocation.CENTER.getName();
                         if (!insideFromNode || rootRowMerge) {
-                            if (fromNode === this.getMaximizedTabset(fromNode.getLayoutId())) {
-                                const fromLayout = this.layouts.get(fromNode.getLayoutId())!;
-                                fromLayout.setMaximizedTabSet(undefined);
+                            // clear the maximized pointer when the maximized tabset itself
+                            // moves or is inside a moved ancestor row: left behind, it
+                            // would point at a tabset that no longer belongs to the layout
+                            const maximized = this.getMaximizedTabset(fromNode.getLayoutId());
+                            if (maximized !== undefined) {
+                                let maximizedMoves = false;
+                                for (let n: Node | undefined = maximized; n !== undefined; n = n.getParent()) {
+                                    if (n === fromNode) {
+                                        maximizedMoves = true;
+                                        break;
+                                    }
+                                }
+                                if (maximizedMoves) {
+                                    this.layouts.get(fromNode.getLayoutId())!.setMaximizedTabSet(undefined);
+                                }
                             }
                             toNode.drop(fromNode, DockLocation.getByName(action.data.location), action.data.index, action.data.select);
                         }
@@ -225,6 +237,14 @@ export class Model {
                             }
                         } else if ((child as TabNode).isCloseable()) {
                             (child as TabNode).delete();
+                        }
+                    }
+
+                    // an empty group (e.g. loaded from json with no tabs) holds no
+                    // tabs to delete, but would keep the tabset alive forever
+                    for (const child of [...node.getChildren()]) {
+                        if (child instanceof TabGroupNode && child.getChildren().length === 0) {
+                            node.removeChild(child);
                         }
                     }
 
@@ -594,7 +614,7 @@ export class Model {
             case Actions.CREATE_SUBLAYOUT: {
                 const layoutId = randomUUID();
                 const layout = new ModelLayout(layoutId, this.getNextSubLayoutId(), action.data.type || "window", validRect(action.data.rect) ?? new Rect(50, 50, 600, 400));
-                const row = RowNode.fromJson(action.data.layout, this, layout);
+                const row = RowNode.fromJson(action.data.layout ?? { type: "row" }, this, layout);
                 layout.setRootRow(row);
                 this.layouts.set(layoutId, layout);
                 returnVal = layoutId;
@@ -813,6 +833,9 @@ export class Model {
     static fromJson(json: IJsonModel, previousModel?: Model) {
         Model.ensureAttributePairing();
         const model = new Model();
+        // a missing or corrupt saved model (null, or no layout field) loads as an
+        // empty usable layout instead of throwing before the app can recover
+        json = json ?? ({} as IJsonModel);
         Model.attributeDefinitions.fromJson(json.global ?? {}, model.attributes);
 
         if (json.borders) {
@@ -824,11 +847,14 @@ export class Model {
         if (subLayouts) {
             for (const layoutId in subLayouts) {
                 const layoutJson = subLayouts[layoutId];
+                if (layoutJson == null || typeof layoutJson !== "object") {
+                    continue;
+                }
                 const layout = ModelLayout.fromJson(layoutJson, model, layoutId);
                 model.layouts.set(layoutId, layout);
             }
         }
-        model.mainLayout.setRootRow(RowNode.fromJson(json.layout, model, model.mainLayout));
+        model.mainLayout.setRootRow(RowNode.fromJson(json.layout ?? { type: "row" }, model, model.mainLayout));
         model.tidy(); // initial tidy of node tree
 
         if (previousModel) {
@@ -882,12 +908,14 @@ export class Model {
 
     /** The current splitter size in pixels (default 8; overridden via setSplitterSize). */
     getSplitterSize() {
-        return this.splitterSize;
+        return this.splitterSize ?? 8;
     }
 
     /** Override the splitter size in pixels (pass undefined to fall back to the default). */
     setSplitterSize(size?: number) {
-        this.splitterSize = size;
+        // an undefined or unusable size (NaN, negative) falls back to the default:
+        // storing it would poison every min/max and splitter calculation with NaN
+        this.splitterSize = size !== undefined && Number.isFinite(size) && size >= 0 ? size : undefined;
     }
 
     /** Whether tabs can be docked to the edges of the layout (the `enableEdgeDock` global attribute). */
@@ -1034,8 +1062,31 @@ export class Model {
 
     /** @internal */
     tidy() {
+        this.pruneEmptyGroups();
         for (const [_, layout] of this.layouts) {
-            layout.getRootRow()!.tidy();
+            layout.getRootRow()?.tidy();
+        }
+    }
+
+    /** @internal remove tab groups with no tabs (e.g. loaded from json with an empty
+     * children list): they render as a lone pill, can never be deleted by closing
+     * tabs, and block deleteTabset. Groups emptied by tab removal already delete
+     * themselves; this catches the ones that were never populated. */
+    private pruneEmptyGroups() {
+        const containers: (TabSetNode | BorderNode)[] = [...this.borders.getBorders()];
+        for (const [_, layout] of this.layouts) {
+            layout.getRootRow()?.forEachNode((node) => {
+                if (node instanceof TabSetNode) {
+                    containers.push(node);
+                }
+            }, 0);
+        }
+        for (const container of containers) {
+            for (const child of [...container.getChildren()]) {
+                if (child instanceof TabGroupNode && child.getChildren().length === 0) {
+                    container.removeChild(child);
+                }
+            }
         }
     }
 
