@@ -132,31 +132,38 @@ export class TabNode extends Node implements IDraggable {
         return this.getAttr("pinned") as boolean;
     }
 
-    isCloseable() {
+    isCloseable(visitedLayouts: Set<string> = new Set()) {
         if (this.isPinned()) {
             return false;
         }
         let closeable = this.isEnableClose();
-        if (closeable && this.getSubLayoutId()) {
-            const layout = this.model.getLayouts().get(this.getSubLayoutId()!);
+        const subLayoutId = this.getSubLayoutId();
+        // a cyclic subLayoutId chain (a sublayout whose tab points back to an
+        // ancestor sublayout, e.g. from hand-edited json) would recurse forever:
+        // a layout already being checked keeps the tab's own closeable value
+        if (closeable && subLayoutId && !visitedLayouts.has(subLayoutId)) {
+            const layout = this.model.getLayouts().get(subLayoutId);
             if (layout) {
+                visitedLayouts.add(subLayoutId);
                 // the subLayoutId may be dangling (e.g. hand edited json); a layout with no
                 // root row (e.g. added programmatically before its row is set) keeps the
                 // tab's own closeable value instead of throwing on undefined
-                closeable = layout.getRootRow()?.isCloseable() ?? closeable;
+                closeable = layout.getRootRow()?.isCloseable(visitedLayouts) ?? closeable;
             }
         }
         return closeable;
     }
 
-    isAllowedInWindow() {
+    isAllowedInWindow(visitedLayouts: Set<string> = new Set()) {
         let allowed = this.isEnablePopout();
-        if (allowed && this.getSubLayoutId()) {
-            const layout = this.model.getLayouts().get(this.getSubLayoutId()!);
+        const subLayoutId = this.getSubLayoutId();
+        if (allowed && subLayoutId && !visitedLayouts.has(subLayoutId)) {
+            const layout = this.model.getLayouts().get(subLayoutId);
             if (layout) {
+                visitedLayouts.add(subLayoutId);
                 // the subLayoutId may be dangling (e.g. hand edited json); a layout with no
                 // root row keeps the tab's own value instead of throwing on undefined
-                allowed = layout.getRootRow()?.isAllowedInWindow() ?? allowed;
+                allowed = layout.getRootRow()?.isAllowedInWindow(visitedLayouts) ?? allowed;
             }
         }
         return allowed;
