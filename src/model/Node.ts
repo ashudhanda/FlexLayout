@@ -86,10 +86,10 @@ export abstract class Node {
      * True only if every descendant allows closing (a node whose close button
      * is disabled makes the whole subtree uncloseable).
      */
-    isCloseable() {
+    isCloseable(visitedLayouts?: Set<string>) {
         for (let i = 0; i < this.children.length; i++) {
             const child = this.children[i];
-            if (!child.isCloseable()) {
+            if (!child.isCloseable(visitedLayouts)) {
                 return false;
             }
         }
@@ -100,10 +100,10 @@ export abstract class Node {
      * True only if every descendant may be moved into a popout window
      * (a node that opts out of floating keeps the whole subtree docked).
      */
-    isAllowedInWindow() {
+    isAllowedInWindow(visitedLayouts?: Set<string>) {
         for (let i = 0; i < this.children.length; i++) {
             const child = this.children[i];
-            if (!child.isAllowedInWindow()) {
+            if (!child.isAllowedInWindow(visitedLayouts)) {
                 return false;
             }
         }
@@ -348,11 +348,17 @@ export abstract class Node {
 
     /** @internal */
     addChild(childNode: Node, pos?: number) {
-        if (pos != null) {
-            this.children.splice(pos, 0, childNode);
-        } else {
+        if (pos == null || Number.isNaN(pos)) {
+            // a NaN position (e.g. a NaN drop index) would splice at 0 while
+            // reporting NaN to the caller: append, like an omitted position
             this.children.push(childNode);
             pos = this.children.length - 1;
+        } else {
+            // normalize to a real index: fractional truncates, out-of-range
+            // clamps, negative counts from the end (as splice did)
+            pos = Math.floor(pos);
+            pos = pos < 0 ? Math.max(0, this.children.length + pos) : Math.min(pos, this.children.length);
+            this.children.splice(pos, 0, childNode);
         }
         childNode.parent = this;
         return pos;
