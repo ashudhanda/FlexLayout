@@ -15,11 +15,42 @@ export class BorderSet {
     /** @internal */
     static fromJson(json: any, model: Model) {
         const borderSet = new BorderSet(model);
-        borderSet.borders = json.map((borderJson: any) => BorderNode.fromJson(borderJson, model));
-        for (const border of borderSet.borders) {
+        if (!Array.isArray(json)) {
+            return borderSet;
+        }
+        const seenLocations = new Set<string>();
+        for (const borderJson of json) {
+            // skip entries that cannot be a border (null, a non-edge or unknown
+            // location, a duplicate location) instead of failing the whole model
+            // load: duplicates would also collide on the border_<location> id and
+            // leave the map and the list disagreeing about which border is live
+            if (borderJson == null || typeof borderJson !== "object") {
+                continue;
+            }
+            const location = borderJson.location;
+            if (location !== "top" && location !== "bottom" && location !== "left" && location !== "right") {
+                continue;
+            }
+            if (seenLocations.has(location)) {
+                continue;
+            }
+            seenLocations.add(location);
+            const border = BorderNode.fromJson({ ...borderJson, children: BorderSet.sanitizeChildren(borderJson.children) }, model);
+            borderSet.borders.push(border);
             borderSet.borderMap.set(border.getLocation(), border);
         }
         return borderSet;
+    }
+
+    /** @internal border children from json, with non-array lists and non-object
+     * entries dropped (a group child's own list is sanitized the same way) */
+    private static sanitizeChildren(children: any): any[] | undefined {
+        if (!Array.isArray(children)) {
+            return undefined;
+        }
+        return children
+            .filter((child: any) => child != null && typeof child === "object")
+            .map((child: any) => (child.type === TabGroupNode.TYPE ? { ...child, children: BorderSet.sanitizeChildren(child.children) } : child));
     }
     /** @internal */
     private borders: BorderNode[];
