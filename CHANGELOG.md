@@ -1,5 +1,19 @@
 ## Unreleased
 
+- **Fixed:** `Model.setSplitterSize(undefined)` (documented as restoring the default) stored `undefined`, poisoning every min/max and splitter calculation with NaN; undefined, NaN and negative sizes now fall back to the default 8.
+- **Fixed:** Loading borders from JSON no longer fails the whole model on a bad entry: non-array `borders`, null entries, non-edge or unknown locations and duplicate locations are skipped (duplicates previously collided on the `border_<location>` id), and non-array border/group children lists load as empty.
+- **Fixed:** A NaN or fractional drop index no longer inserts a tab at the start of a tabset while reporting a NaN position; `Node.addChild` normalizes positions (NaN appends, fractions truncate, out-of-range clamps) and a non-finite drop index appends.
+- **Fixed:** A cyclic `subLayoutId` chain (a sublayout whose tab points back to an ancestor sublayout) overflowed the stack in `isCloseable()`/`isAllowedInWindow()`; layouts already being checked now keep the tab's own value.
+- **Fixed:** Moving a row that contains the maximized tabset to another layout left the old layout's maximized pointer aimed at a tabset it no longer owned; the pointer is now cleared whenever the maximized tabset is inside the moved subtree.
+- **Fixed:** Tab groups with no tabs (e.g. loaded from JSON with an empty children list) are pruned by `tidy()`; they previously rendered as a lone pill forever and blocked `Actions.deleteTabset`.
+- **Fixed:** A model JSON with a missing `layout` (or a sublayout with a missing/corrupt entry) loads as an empty usable layout instead of throwing; non-array or null children in rows and tabsets are skipped.
+- **Fixed:** Attribute values are type-checked on load and update: `"false"` strings, NaN weights and enum violations fall back to defaults instead of poisoning the model.
+- **Fixed:** The selected index is normalized on load, `setSelected` and repair: fractional, negative or NaN values no longer leave a tabset showing nothing.
+- **Fixed:** Sublayout rects are validated on load (a NaN rect no longer round-trips through save/restore), and unknown sublayout types are preserved.
+- **Fixed:** `Actions.setTabPinned` on a grouped border tab crashed and lost the tab; pinned tabs are now unpinned when they enter a border.
+- **Fixed:** `GroupAction` refreshes the id map between sub-actions: a double-delete no longer fires close twice, and delete-then-recreate no longer throws.
+- **Fixed:** Selection follows the tab across removals and ungrouping, and `Actions.updateNodeAttributes` can no longer blank the selection, rewrite a node's fixed type, steal another node's id, or set non-positive weights.
+- **Fixed:** `useUndo` records no step for no-op actions, and a cancelled gesture becomes its own undo step.
 - **Fixed:** `Actions.deleteTabset` on a tabset containing a tab group threw `child.delete is not a function`; it now deletes the group's closeable tabs and keeps non-closeable ones.
 - **Fixed:** `Actions.moveNode` into the node itself or one of its descendants silently lost the whole subtree (or overflowed the stack for the root row); it is now a no-op, except merging the root row into the center of one of its tabsets, which still collapses the layout into that tabset.
 - **Fixed:** Invalid action payloads no longer poison the model: non-positive weights in `adjustWeights` and NaN border sizes in `adjustBorderSplit` are ignored, negative border sizes clamp to zero, `moveFloat`/`popoutFloat` ignore missing or non-finite rects, `createSubLayout` falls back to a default rect, and `closePopout`/`movePopoutToFront` no longer convert or reorder the main layout.
