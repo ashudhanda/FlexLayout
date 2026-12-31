@@ -407,7 +407,10 @@ export class GroupAction extends Action {
 
     /** @param actions the actions to perform together, in order */
     constructor(actions: Action[]) {
-        super(Actions.GROUP, actions as unknown as Record<string, any>);
-        this.actions = actions;
+        // copy the array: the batch must not change if the caller later
+        // mutates the array it passed in
+        const copy = [...actions];
+        super(Actions.GROUP, copy as unknown as Record<string, any>);
+        this.actions = copy;
     }
 }
