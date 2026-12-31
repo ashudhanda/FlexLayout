@@ -417,7 +417,9 @@ export class BorderNode extends Node implements IDropTarget {
             return pBounds;
         }
         const minSize = useMinSize ? this.getMinSize() : 0;
-        const maxSize = useMinSize ? this.getMaxSize() : 99999;
+        // clamp max to at least min: a contradictory minSize > maxSize config
+        // would otherwise invert the bounds (lo > hi) returned below
+        const maxSize = useMinSize ? Math.max(minSize, this.getMaxSize()) : 99999;
         const splitterSize = this.model.getSplitterSize()!;
         if (this.location === DockLocation.TOP) {
             pBounds[0] = this.tabHeaderRect!.getBottom() + minSize;
