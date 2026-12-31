@@ -181,8 +181,10 @@ export class RowNode extends Node implements IDropTarget {
         const sizes = [...initialSizes];
 
         // a zero (unmeasured) row would divide by zero and emit Infinity/NaN weights; return an
-        // empty array so the ADJUST_WEIGHTS consumer leaves the current weights untouched
-        if (sum <= 0 || sizes.length === 0) {
+        // empty array so the ADJUST_WEIGHTS consumer leaves the current weights untouched.
+        // a non-finite splitter position/sum does the same damage (NaN comparisons
+        // fall into the grow-right branch and produce bogus weights)
+        if (!(sum > 0) || sizes.length === 0 || !Number.isFinite(splitterPos) || !Number.isFinite(startPosition)) {
             return [];
         }
 
