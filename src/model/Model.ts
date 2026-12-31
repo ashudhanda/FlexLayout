@@ -782,7 +782,8 @@ export class Model {
     visitNodes(fn: (node: Node, level: number) => void) {
         this.borders.forEachNode(fn);
         for (const [_, w] of this.layouts) {
-            w.getRootRow()!.forEachNode(fn, 0);
+            // a layout added programmatically may not have its root row set yet
+            w.getRootRow()?.forEachNode(fn, 0);
         }
     }
 
