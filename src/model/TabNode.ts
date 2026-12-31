@@ -413,7 +413,9 @@ export class TabNode extends Node implements IDraggable {
     /** @internal */
     deleteSubLayout() {
         const subLayoutId = this.getSubLayoutId();
-        if (subLayoutId) {
+        // a subLayoutId naming the main layout (hand-edited json) must never
+        // delete the main layout itself
+        if (subLayoutId && subLayoutId !== Model.MAIN_LAYOUT_ID) {
             const layout = this.model.getLayouts().get(subLayoutId);
             this.model.getLayouts().delete(subLayoutId);
             if (layout) {
