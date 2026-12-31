@@ -850,6 +850,12 @@ export class Model {
                 if (layoutJson == null || typeof layoutJson !== "object") {
                     continue;
                 }
+                if (layoutId === Model.MAIN_LAYOUT_ID) {
+                    // a subLayouts entry keyed by the main layout id would replace
+                    // the main layout in the map while this.mainLayout still points
+                    // at the original, so getRootRow/toJson would disagree
+                    continue;
+                }
                 const layout = ModelLayout.fromJson(layoutJson, model, layoutId);
                 model.layouts.set(layoutId, layout);
             }
