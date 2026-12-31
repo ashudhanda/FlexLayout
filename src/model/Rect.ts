@@ -118,8 +118,10 @@ export class Rect {
     styleWithPosition(style: React.CSSProperties | CSSStyleDeclaration, position: React.CSSProperties["position"] = "absolute") {
         style.left = this.x + "px";
         style.top = this.y + "px";
-        style.width = Math.max(0, this.width) + "px"; // clamp to zero: negative sizes are invalid CSS
-        style.height = Math.max(0, this.height) + "px";
+        // clamp to zero: negative sizes are invalid CSS, and Math.max alone
+        // lets NaN/Infinity through as "NaNpx"/"Infinitypx"
+        style.width = (Number.isFinite(this.width) ? Math.max(0, this.width) : 0) + "px";
+        style.height = (Number.isFinite(this.height) ? Math.max(0, this.height) : 0) + "px";
         style.position = position;
         return style;
     }
